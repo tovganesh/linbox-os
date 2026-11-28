@@ -45,7 +45,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Repository tooling end-to-end test (throwaway key)
-        run: docker run --rm -v "$PWD:/src:ro" debian:trixie bash /src/tests/apt/test-repo
+        run: docker run --rm -v "$PWD:/src:ro" "$(build/scripts/build-image)" bash /src/tests/apt/test-repo
 
   publish:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -88,7 +88,7 @@ jobs:
           docker run --rm \
             -v "$PWD:/src:ro" -v "$RUNNER_TEMP/apt:/work" \
             -e LINBOX_APT_SIGNING_KEY -e LINBOX_APT_SIGNING_PASSPHRASE \
-            debian:trixie bash /src/build/scripts/ci-apt "$@"
+            "$(build/scripts/build-image)" bash /src/build/scripts/ci-apt "$@"
           sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/apt"
 
       - name: Save repository state

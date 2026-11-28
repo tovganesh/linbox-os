@@ -25,7 +25,7 @@ On Windows, run it from Git Bash or WSL. Environment variables:
 | Variable | Default | Meaning |
 |---|---|---|
 | `BUILD_ID` | `YYYYMMDD.local` | Goes into the ISO name and `build-info.json` |
-| `BUILD_IMAGE` | `debian:trixie` | Container image that runs the build |
+| `BUILD_IMAGE` | `build.image` in the manifest | Container image that runs the build. It is pinned by digest and must not be newer than `base.snapshot`, or apt would need to downgrade packages |
 | `BUILD_VOLUME` | `linbox-os-work` | Docker volume used as scratch space |
 
 The output goes to `out/` (git-ignored):

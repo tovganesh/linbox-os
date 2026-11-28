@@ -5,7 +5,7 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-IMAGE=${BUILD_IMAGE:-debian:trixie}
+IMAGE=${BUILD_IMAGE:-$("$ROOT/build/scripts/build-image")}
 VOLUME=${BUILD_VOLUME:-linbox-os-work}
 
 docker volume create "$VOLUME" >/dev/null

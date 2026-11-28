@@ -1,0 +1,11 @@
+#!/bin/bash
+# Print the pinned build container image (build.image in the manifest).
+# Every Linbox build and CI job starts its debian:trixie container from this image.
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "$0")/../.." && pwd -P)
+MANIFEST=${MANIFEST:-$ROOT/build/manifests/linbox-1.yaml}
+
+image=$(sed -n 's/^  image: "\(.*\)"$/\1/p' "$MANIFEST")
+[ -n "$image" ] || { echo "E: no build.image in $MANIFEST" >&2; exit 1; }
+echo "$image"

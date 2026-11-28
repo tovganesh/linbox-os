@@ -1,8 +1,8 @@
 #!/bin/bash
 # End-to-end test of the Linbox APT repository tooling, with a throwaway key.
-# Runs as root in a throwaway debian:trixie container (CI, or locally):
+# Runs as root in a throwaway container from the pinned build image (CI, or locally):
 #
-#   docker run --rm -v "$PWD:/src:ro" debian:trixie bash /src/tests/apt/test-repo
+#   docker run --rm -v "$PWD:/src:ro" "$(build/scripts/build-image)" bash /src/tests/apt/test-repo
 #
 # It works on a copy of the source tree whose packages/linbox-keyring/keys/ holds
 # only a freshly generated test key, and drives build/scripts/ci-apt exactly as CI
