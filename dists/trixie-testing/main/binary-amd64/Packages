@@ -1,3 +1,28 @@
+Package: linbox-base
+Version: 0.1.0
+Architecture: all
+Maintainer: Linbox OS Developers <os@linbox.in>
+Installed-Size: 17
+Depends: base-files (>= 13), linbox-keyring, linbox-repository, linbox-system
+Homepage: https://github.com/tovganesh/linbox-os
+Priority: optional
+Section: admin
+Filename: pool/main/l/linbox-base/linbox-base_0.1.0_all.deb
+Size: 2584
+SHA256: 377d8c4372ade9ce497684708b5dcc3d12b3dbb9184a73f392fe20c2879c753a
+SHA1: c01cf85dea22873083042aeefd950012a80e024b
+MD5sum: d4bd9fb27e28cfc23b2a1b1fd319b2eb
+Description: Linbox OS base system
+ Makes a Debian 13 system a Linbox OS system. It is shared by every Linbox
+ OS edition and pulls in the Linbox archive keyring, the Linbox APT source
+ and the linbox command.
+ .
+ It sets the OS identity in /usr/lib/os-release (ID=linbox, ID_LIKE=debian,
+ VERSION_CODENAME=trixie). Debian's file is kept, diverted to
+ /usr/lib/os-release.debian, and restored when this package is removed.
+ It also keeps GRUB's EFI directory at /EFI/debian, where Debian's signed
+ GRUB expects it.
+
 Package: linbox-keyring
 Version: 0.1.0
 Architecture: all
@@ -57,4 +82,30 @@ Description: Linbox OS build-spike marker (M1 only)
  Trivial package used by Milestone M1 to prove that a locally built Linbox
  package reaches both the live image and a system installed from it.
  It will be removed once the real linbox-* packages exist (M2).
+
+Package: linbox-system
+Version: 0.1.0
+Architecture: all
+Maintainer: Linbox OS Developers <os@linbox.in>
+Installed-Size: 42
+Depends: python3 (>= 3.11), ca-certificates
+Homepage: https://github.com/tovganesh/linbox-os
+Priority: optional
+Section: admin
+Filename: pool/main/l/linbox-system/linbox-system_0.1.0_all.deb
+Size: 10212
+SHA256: dd87eb6158dda3862449976d3c957afbe6c782aae80e73642572d72fe7ea1703
+SHA1: acafc49a3ecb86213a051499e1d1e87698a5772b
+MD5sum: c2b55beac61591c7e63bea995f47bb1b
+Description: Linbox OS system tool
+ The linbox command for Linbox OS:
+  * linbox version: the Linbox OS release, update channel, image build and
+    installed Linbox packages;
+  * linbox doctor: read-only health checks of the Linbox repository, the
+    package database, disk space, memory, failed services, network access to
+    the repository, and Secure Boot.
+ .
+ Both commands accept --json. Commands that are planned but not implemented
+ yet exit with status 3 and say so. linbox doctor changes nothing; with
+ --offline it makes no network requests.
 
