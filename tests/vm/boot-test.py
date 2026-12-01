@@ -229,6 +229,12 @@ def main():
             check("doctor: repository reachable", doc["network"]["status"] == "ok", doc["network"]["summary"])
             rc, out = ser.run("sudo apt-get update -q 2>&1 | grep -E 'linbox|^[WE]:' || true", timeout=300)
             check("apt update clean", "apt.linbox.in" in out and not re.search(r"^[WE]:", out, re.M), out[:300])
+            # The build-time pin (build/live-build/config/archives) must not ship, and the
+            # in-image Linbox packages must agree with the repository: nothing to downgrade.
+            rc, out = ser.run("ls /etc/apt/preferences.d/; apt-get -s dist-upgrade 2>&1"
+                              " | grep -E 'DOWNGRADED|^Inst linbox' || true")
+            check("apt: no build pin, no linbox downgrade", "linbox-build" not in out and "DOWNGRADED" not in out,
+                  out[:300])
 
         rc, out = ser.run("dpkg-query -W -f='${binary:Package} ${Status}\\n' 'xserver-xorg*' 'xorg' 2>/dev/null"
                           " | grep 'install ok installed' || true")
