@@ -1,0 +1,13 @@
+#!/bin/sh
+# OS identity (decision D7): take over /usr/lib/os-release from base-files.
+# Debian's file is kept as /usr/lib/os-release.debian and restored on removal.
+set -e
+
+if [ "$1" = install ] || [ "$1" = upgrade ]; then
+	dpkg-divert --package linbox-base --add --rename \
+		--divert /usr/lib/os-release.debian /usr/lib/os-release
+fi
+
+#DEBHELPER#
+
+exit 0

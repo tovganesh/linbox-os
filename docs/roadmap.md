@@ -34,10 +34,13 @@ IDs (D1…) and risk IDs (R1…) refer to [architecture.md](architecture.md).
 - Packages: `linbox-keyring`, `linbox-repository`, `linbox-base`,
   `linbox-branding` (first pass), `linbox-desktop-settings` (first pass),
   `linbox-desktop`, `linbox-installer-config`.
+  Done: `linbox-keyring`, `linbox-repository`, and `linbox-base` (OS
+  identity, D7; system defaults such as zram and fstrim still to come).
 - `linbox-system` with `linbox version` and a read-only `linbox doctor`
-  (repo health, disk, memory, failed units, network).
+  (repo health, disk, memory, failed units, network). Done.
 - A Linbox APT repo (D5) with the `trixie-testing` channel: reprepro in CI,
   GitHub Pages at `apt.linbox.in` ([apt-repository.md](apt-repository.md)).
+  Done, live since 2026-12-01.
 - The ISO ships with build-info, SHA256SUMS and a package manifest.
 - **Exit:** installs in a VM (UEFI and Secure Boot), boots to a branded
   Wayland session with no Xorg installed, `apt update && apt full-upgrade` is

@@ -1,0 +1,26 @@
+Source: linbox-base
+Section: admin
+Priority: optional
+Maintainer: Linbox OS Developers <os@linbox.in>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Homepage: https://github.com/tovganesh/linbox-os
+Rules-Requires-Root: no
+
+Package: linbox-base
+Architecture: all
+Depends: base-files (>= 13),
+         linbox-keyring,
+         linbox-repository,
+         linbox-system,
+         ${misc:Depends}
+Description: Linbox OS base system
+ Makes a Debian 13 system a Linbox OS system. It is shared by every Linbox
+ OS edition and pulls in the Linbox archive keyring, the Linbox APT source
+ and the linbox command.
+ .
+ It sets the OS identity in /usr/lib/os-release (ID=linbox, ID_LIKE=debian,
+ VERSION_CODENAME=trixie). Debian's file is kept, diverted to
+ /usr/lib/os-release.debian, and restored when this package is removed.
+ It also keeps GRUB's EFI directory at /EFI/debian, where Debian's signed
+ GRUB expects it.

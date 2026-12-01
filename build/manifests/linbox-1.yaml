@@ -38,6 +38,10 @@ repositories:                    # decision D5
 
 packages:                        # Linbox packages from packages/ built into this image
   - linbox-spike                 # M1 marker; replaced by linbox-desktop later in M2
+  - linbox-keyring
+  - linbox-repository
+  - linbox-system
+  - linbox-base                  # OS identity (D7); depends on the three above
 
 installer:                       # decision D4
   type: calamares

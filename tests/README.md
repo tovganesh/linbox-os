@@ -1,13 +1,34 @@
 # Tests
 
-## Automated (CI: `.github/workflows/iso.yml`)
+## Automated
+
+### Packages (CI: `.github/workflows/apt.yml`, job `test`)
+
+[`packages/test-packages`](packages/test-packages) runs in the pinned build
+container:
+
+- builds every package; `linbox-system` runs its unit tests
+  (`packages/linbox-system/tests/`) during the build
+- lintian, with no errors or warnings allowed
+- installs `linbox-base` and its dependencies on Debian 13 and checks:
+  - the OS identity (D7), with Debian's `os-release` diverted
+  - GRUB keeps `/EFI/debian`
+- checks `linbox version` and `linbox doctor` against dpkg, `/proc` and a
+  deliberately broken keyring
+- reinstalls, removes and purges the packages, and checks that Debian's
+  `os-release` comes back byte for byte
+
+[`apt/test-repo`](apt/test-repo) tests the APT repository tooling with a
+throwaway key (see [docs/apt-repository.md](../docs/apt-repository.md)).
+
+### ISO (CI: `.github/workflows/iso.yml`)
 
 | Job | What it proves |
 |---|---|
 | `lint` | Build scripts and hooks pass `shellcheck`; Python tools compile. |
 | `build` (×2) | The ISO builds from the pinned Debian snapshot. The build fails if any Xorg component is installed (hook `9000-linbox-assert-no-xorg`). |
 | `reproducibility` | Two independent builds of the same commit produce identical package manifests. |
-| `boot-test` | [`vm/boot-test.py`](vm/boot-test.py) boots the ISO in QEMU/OVMF **with Secure Boot enforced**. It checks that the live user can log in over serial, that `linbox-spike` is installed, that no Xorg packages or processes exist, and that SDDM autologin starts a Plasma **Wayland** session (`kwin_wayland`). It saves the serial log and a screenshot. |
+| `boot-test` | [`vm/boot-test.py`](vm/boot-test.py) boots the ISO in QEMU/OVMF **with Secure Boot enforced**. It checks that the live user can log in over serial, that `linbox-spike` is installed, that the OS identifies as Linbox OS, that `linbox version` reports this build, and that `linbox doctor` agrees with the system (failed units, memory, Secure Boot) and reaches `apt.linbox.in`. It also checks that `apt update` is clean, that no Xorg packages or processes exist, and that SDDM autologin starts a Plasma **Wayland** session (`kwin_wayland`). It saves the serial log and a screenshot. |
 
 ## Manual (M1): install to disk with Calamares
 

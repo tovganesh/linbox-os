@@ -1,0 +1,123 @@
+#!/bin/bash
+# Build every Linbox package, lint it, and test install / upgrade / remove on Debian 13.
+# Runs as root in a throwaway container from the pinned build image (CI, or locally):
+#
+#   docker run --rm -v "$PWD:/src:ro" "$(build/scripts/build-image)" bash /src/tests/packages/test-packages
+#
+# Checks:
+#   1. all packages build (linbox-system runs its unit tests at build time)
+#   2. lintian reports no errors or warnings
+#   3. linbox-base installs with its dependencies: the OS identifies as Linbox OS (D7),
+#      Debian's os-release is kept, and GRUB keeps its /EFI/debian directory
+#   4. `linbox version` and `linbox doctor` report this system accurately
+#   5. reinstalling keeps the diversion; removing restores Debian's os-release exactly
+set -euo pipefail
+
+SRC=$(cd "$(dirname "$0")/../.." && pwd -P)
+T=$(mktemp -d)
+pass() { echo "[PASS] $*"; }
+fail() { echo "[FAIL] $*" >&2; exit 1; }
+# Value of KEY in an os-release FILE, read the way os-release(5) consumers do.
+osval() (
+	# shellcheck disable=SC1090 # files of the system under test
+	. "$1" && eval "printf '%s' \"\${$2-}\""
+)
+
+"$SRC/build/scripts/setup-build-env" lintian grub2-common jq
+
+echo "==> 1. Build"
+"$SRC/build/scripts/build-packages" "$T/debs"
+pass "all packages built"
+
+echo "==> 2. Lintian"
+# Suppressed tags, each deliberate:
+#   package-installs-apt-sources  linbox-repository exists to add the Linbox APT source.
+#                                 The rule is for packages in Debian's own archive.
+lintian --fail-on error,warning --suppress-tags package-installs-apt-sources \
+	"$T"/debs/*.deb
+pass "lintian clean"
+
+echo "==> 3. Install linbox-base"
+sha_debian=$(sha256sum /usr/lib/os-release | cut -d' ' -f1)
+DEBIAN_FRONTEND=noninteractive apt-get install -y -q "$T"/debs/linbox-*.deb >/dev/null
+id="$(osval /etc/os-release ID) $(osval /etc/os-release ID_LIKE) $(osval /etc/os-release VERSION_CODENAME)"
+[ "$id" = "linbox debian trixie" ] || fail "os-release says: $id"
+[ "$(osval /usr/lib/os-release.debian ID)" = debian ] || fail "Debian's os-release was not kept"
+dpkg-divert --list /usr/lib/os-release | grep -q 'by linbox-base' || fail "no diversion"
+[ "$(readlink /etc/os-release)" = ../usr/lib/os-release ] || fail "/etc/os-release symlink changed"
+pass "OS identity: $(osval /etc/os-release PRETTY_NAME), Debian's file diverted"
+
+# GRUB's config as grub-mkconfig and grub-install see it: the default file, then grub.d.
+dist=$(
+	# shellcheck disable=SC1091
+	. /usr/share/grub/default/grub
+	for f in /etc/default/grub.d/*.cfg; do
+		# shellcheck disable=SC1090
+		. "$f"
+	done
+	echo "$GRUB_DISTRIBUTOR"
+)
+[ "$dist" = "Debian GNU/Linux" ] || fail "GRUB_DISTRIBUTOR is '$dist': GRUB would leave /EFI/debian"
+pass "GRUB_DISTRIBUTOR is Debian's own value (EFI directory /EFI/debian)"
+
+echo "==> 4. linbox command"
+linbox --version
+linbox version
+linbox version --json > "$T/version.json"
+for pkg in linbox-base linbox-keyring linbox-repository linbox-system; do
+	want=$(dpkg-query -W -f='${Version}' "$pkg")
+	got=$(jq -r --arg p "$pkg" '.packages[$p]' "$T/version.json")
+	[ "$got" = "$want" ] || fail "linbox version shows $pkg $got, dpkg has $want"
+done
+[ "$(jq -r '.id + " " + .channel + " " + .suite' "$T/version.json")" = "linbox testing trixie-testing" ] ||
+	fail "wrong identity or channel: $(cat "$T/version.json")"
+[ "$(jq -r .debian_version "$T/version.json")" = "$(cat /etc/debian_version)" ] || fail "wrong Debian version"
+pass "linbox version matches dpkg, os-release and linbox.sources"
+
+set +e
+linbox doctor --offline
+linbox doctor --json --offline > "$T/doctor.json"
+rc=$?
+set -e
+st() { jq -r --arg c "$1" '.checks[] | select(.check == $c) | .status' "$T/doctor.json"; }
+[ "$rc" -eq 0 ] || fail "doctor exited $rc on a healthy system"
+[ "$(st repository)" = ok ] || fail "repository check: $(st repository)"
+[ "$(st package-index)" = warn ] || fail "package index was never downloaded here, doctor says $(st package-index)"
+[ "$(st packages)" = ok ] || fail "packages check: $(st packages)"
+[ "$(st network)" = skip ] || fail "--offline must skip the network check"
+mem_kib=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)
+[ "$(jq -r '.checks[] | select(.check == "memory") | .data.total' "$T/doctor.json")" = $((mem_kib * 1024)) ] ||
+	fail "doctor memory total differs from /proc/meminfo"
+pass "doctor is accurate on a healthy system"
+
+# A real problem must show up as a failure.
+mv /usr/share/keyrings/linbox-archive-keyring.asc "$T/key.asc"
+set +e
+linbox doctor --json --offline > "$T/doctor.json"
+rc=$?
+set -e
+mv "$T/key.asc" /usr/share/keyrings/linbox-archive-keyring.asc
+if [ "$rc" -ne 1 ] || [ "$(st repository)" != fail ]; then
+	fail "missing keyring not reported (rc=$rc)"
+fi
+set +e
+linbox update 2>/dev/null
+rc=$?
+set -e
+[ "$rc" -eq 3 ] || fail "unimplemented command exited $rc, expected 3"
+pass "doctor reports a missing keyring; unimplemented commands exit 3"
+
+echo "==> 5. Reinstall and remove"
+dpkg -i "$T"/debs/linbox-base_*.deb >/dev/null
+[ "$(osval /etc/os-release ID)" = linbox ] || fail "reinstall lost the OS identity"
+[ "$(dpkg-divert --list /usr/lib/os-release | wc -l)" -eq 1 ] || fail "duplicate diversions"
+apt-get remove -y -q linbox-base >/dev/null
+[ "$(sha256sum /usr/lib/os-release | cut -d' ' -f1)" = "$sha_debian" ] || fail "Debian's os-release not restored"
+[ ! -e /usr/lib/os-release.debian ] || fail "os-release.debian left behind"
+[ -z "$(dpkg-divert --list /usr/lib/os-release)" ] || fail "diversion left behind"
+dpkg --verify base-files || fail "base-files files differ from the package"
+apt-get purge -y -q linbox-base >/dev/null
+[ ! -e /etc/default/grub.d/grub-linbox.cfg ] || fail "purge left the GRUB snippet"
+pass "remove restores Debian's os-release byte for byte; purge cleans up"
+
+echo "All package tests passed."

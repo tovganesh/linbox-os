@@ -1,0 +1,2 @@
+files/os-release usr/lib/
+files/grub-linbox.cfg etc/default/grub.d/

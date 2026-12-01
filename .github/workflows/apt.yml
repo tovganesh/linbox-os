@@ -1,7 +1,8 @@
 name: APT
 
 # Linbox APT repository (decision D5, docs/apt-repository.md).
-#   pull_request: end-to-end test of the repository tooling with a throwaway key.
+#   pull_request: package tests (build, lintian, install/remove, linbox CLI), then an
+#                 end-to-end test of the repository tooling with a throwaway key.
 #   push to main: build every package, add new versions to trixie-testing, sign with
 #                 the archive signing subkey, deploy to GitHub Pages (apt.linbox.in).
 #   manual run:   promote one package version from trixie-testing to trixie.
@@ -14,6 +15,7 @@ on:
       - "build/apt/**"
       - "build/scripts/**"
       - "tests/apt/**"
+      - "tests/packages/**"
       - ".github/workflows/apt.yml"
   push:
     branches: [main]
@@ -44,6 +46,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Package tests (build, lintian, install, upgrade, remove)
+        run: docker run --rm -v "$PWD:/src:ro" "$(build/scripts/build-image)" bash /src/tests/packages/test-packages
       - name: Repository tooling end-to-end test (throwaway key)
         run: docker run --rm -v "$PWD:/src:ro" "$(build/scripts/build-image)" bash /src/tests/apt/test-repo
 

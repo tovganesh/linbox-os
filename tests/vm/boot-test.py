@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """Boot a Linbox OS live ISO in QEMU with UEFI Secure Boot and check the live session.
 
-Checks (Milestone M1):
+Checks (Milestones M1, M2):
   * firmware boots the ISO with Secure Boot enforced (kernel reports it)
   * the live system reaches a serial login and the live user can log in
   * the Linbox test package is installed
+  * the OS identifies as Linbox OS (linbox-base, decision D7)
+  * `linbox version` and `linbox doctor` run, and doctor agrees with the system
+    (failed units, memory, Secure Boot) and reaches the Linbox repository
+  * `apt update` against apt.linbox.in is clean
   * no Xorg server package is installed and no Xorg process runs
   * SDDM autologin starts a Plasma *Wayland* session (kwin_wayland running)
 
@@ -186,6 +190,45 @@ def main():
 
         rc, out = ser.run("cat /usr/share/linbox/build-info.json")
         results["info"]["build_info"] = out
+        try:
+            build_id = json.loads(out).get("build_id")
+        except ValueError:
+            build_id = None
+
+        rc, out = ser.run(". /etc/os-release && echo \"$ID|$ID_LIKE|$VERSION_CODENAME|$PRETTY_NAME\"")
+        check("os identity linbox", out.startswith("linbox|debian|trixie|"), out)
+
+        rc, out = ser.run("linbox version --json")
+        try:
+            ver = json.loads(out)
+        except ValueError:
+            ver = {}
+        check("linbox version", rc == 0 and ver.get("id") == "linbox" and "linbox-base" in ver.get("packages", {})
+              and (ver.get("build") or {}).get("build_id") == build_id,
+              "build %s, channel %s" % ((ver.get("build") or {}).get("build_id"), ver.get("channel")))
+
+        # linbox doctor must agree with what the system itself reports.
+        rc, out = ser.run("linbox doctor --json", timeout=180)
+        try:
+            doc = {c["check"]: c for c in json.loads(out)["checks"]}
+        except (ValueError, KeyError, TypeError):
+            doc = {}
+        results["info"]["doctor"] = {k: [v["status"], v["summary"]] for k, v in doc.items()}
+        check("linbox doctor runs", rc in (0, 1) and len(doc) == 8, "rc=%s" % rc)
+        if doc:
+            _, failed = ser.run("systemctl --failed --no-legend --plain | awk '{print $1}'")
+            check("doctor: failed units accurate",
+                  sorted(doc["failed-units"]["data"].get("failed", [])) == sorted(failed.split()),
+                  "doctor %s, systemctl %s" % (doc["failed-units"]["data"].get("failed"), failed.split()))
+            _, mem = ser.run("awk '/^MemTotal:/ {print $2 * 1024}' /proc/meminfo")
+            check("doctor: memory accurate", str(doc["memory"]["data"].get("total")) == mem.strip(), mem.strip())
+            check("doctor: secure boot enabled", doc["secure-boot"]["status"] == "ok",
+                  doc["secure-boot"]["summary"])
+            check("doctor: repository configured", doc["repository"]["status"] == "ok",
+                  doc["repository"]["summary"])
+            check("doctor: repository reachable", doc["network"]["status"] == "ok", doc["network"]["summary"])
+            rc, out = ser.run("sudo apt-get update -q 2>&1 | grep -E 'linbox|^[WE]:' || true", timeout=300)
+            check("apt update clean", "apt.linbox.in" in out and not re.search(r"^[WE]:", out, re.M), out[:300])
 
         rc, out = ser.run("dpkg-query -W -f='${binary:Package} ${Status}\\n' 'xserver-xorg*' 'xorg' 2>/dev/null"
                           " | grep 'install ok installed' || true")
