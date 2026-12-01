@@ -6,6 +6,7 @@
 #
 # Checks:
 #   1. all packages build (linbox-system runs its unit tests at build time)
+#   1b. versions already on apt.linbox.in are rebuilt byte for byte
 #   2. lintian reports no errors or warnings
 #   3. linbox-base installs with its dependencies: the OS identifies as Linbox OS (D7),
 #      Debian's os-release is kept, and GRUB keeps its /EFI/debian directory
@@ -23,11 +24,30 @@ osval() (
 	. "$1" && eval "printf '%s' \"\${$2-}\""
 )
 
-"$SRC/build/scripts/setup-build-env" lintian grub2-common jq
+"$SRC/build/scripts/setup-build-env" lintian grub2-common jq curl ca-certificates
 
 echo "==> 1. Build"
-"$SRC/build/scripts/build-packages" "$T/debs"
+# A caller's SOURCE_DATE_EPOCH (build-iso sets one) must not change the packages.
+SOURCE_DATE_EPOCH=1 "$SRC/build/scripts/build-packages" "$T/debs"
 pass "all packages built"
+
+# A version that is already published must be byte-identical here: the ISO ships these
+# builds, and a second, different binary of the same version breaks apt (PR #4).
+if idx=$(curl -fsS --max-time 30 https://apt.linbox.in/dists/trixie-testing/main/binary-amd64/Packages); then
+	for deb in "$T"/debs/*.deb; do
+		pkg=$(dpkg-deb -f "$deb" Package) ver=$(dpkg-deb -f "$deb" Version)
+		pub=$(printf '%s\n' "$idx" | awk -v p="$pkg" -v v="$ver" '
+			/^Package: / {m = ($2 == p)} /^Version: / {mv = ($2 == v)}
+			/^SHA256: / && m && mv {print $2}')
+		[ -n "$pub" ] || { echo "    $pkg $ver: not published yet"; continue; }
+		[ "$(sha256sum "$deb" | cut -d' ' -f1)" = "$pub" ] ||
+			fail "$pkg $ver differs from the published build; bump the version"
+		echo "    $pkg $ver: identical to apt.linbox.in"
+	done
+	pass "published versions are reproduced byte for byte"
+else
+	echo "    apt.linbox.in not reachable: comparison skipped"
+fi
 
 echo "==> 2. Lintian"
 # Suppressed tags, each deliberate:
