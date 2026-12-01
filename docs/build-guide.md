@@ -62,9 +62,15 @@ the container:
    It then overlays
    [`build/live-build/config/`](../build/live-build/config) and adds the
    Linbox `.deb`s to `config/packages.chroot/`.
-4. **Build.** `lb build` produces the hybrid ISO. The hook
-   `9000-linbox-assert-no-xorg` fails the build if any Xorg server or X11
-   session package is installed (decision D2).
+4. **Build.** `lb build` produces the hybrid ISO. Two chroot hooks run after
+   the packages are installed:
+   - `8000-linbox-os-release` puts back base-files' symlink
+     `/etc/os-release → ../usr/lib/os-release`. live-build replaces it with a
+     plain copy of Debian's file at bootstrap, which would hide the Linbox OS
+     identity (decision D7) in the live session and in installed systems. The
+     hook fails the build if the result does not say `ID=linbox`.
+   - `9000-linbox-assert-no-xorg` fails the build if any Xorg server or X11
+     session package is installed (decision D2).
 5. **Artefacts.** The ISO, the manifest, the build info, the checksums and the
    log are copied to `out/`.
 

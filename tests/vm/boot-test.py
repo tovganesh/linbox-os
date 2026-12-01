@@ -196,8 +196,10 @@ def main():
         except ValueError:
             build_id = None
 
-        rc, out = ser.run(". /etc/os-release && echo \"$ID|$ID_LIKE|$VERSION_CODENAME|$PRETTY_NAME\"")
-        check("os identity linbox", out.startswith("linbox|debian|trixie|"), out)
+        # /etc/os-release must stay base-files' symlink: live-build replaces it with a copy
+        # of Debian's file, which the 8000-linbox-os-release hook undoes.
+        rc, out = ser.run(". /etc/os-release && echo \"$ID|$ID_LIKE|$VERSION_CODENAME|$(readlink /etc/os-release)|$PRETTY_NAME\"")
+        check("os identity linbox", out.startswith("linbox|debian|trixie|../usr/lib/os-release|"), out)
 
         rc, out = ser.run("linbox version --json")
         try:

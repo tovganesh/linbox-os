@@ -1,0 +1,20 @@
+#!/bin/sh
+# Linbox OS decision D7: the image identifies as Linbox OS.
+#
+# live-build's bootstrap step replaces the /etc/os-release symlink with a plain copy of
+# Debian's /usr/lib/os-release (plus IMAGE_ID=live). That copy hides the identity that
+# linbox-base installs, and Calamares would carry it into installed systems. Put back the
+# symlink base-files ships, so /etc/os-release is whatever /usr/lib/os-release says.
+# (live-build's later chroot_hacks step only drops its diversion with --no-rename, so
+# it keeps this symlink.)
+set -e
+
+ln -sfn ../usr/lib/os-release /etc/os-release
+
+# shellcheck disable=SC1091 # the image's own os-release
+. /etc/os-release
+if [ "$ID" != linbox ]; then
+	echo "E: /etc/os-release says ID=$ID, expected linbox (is linbox-base installed?)" >&2
+	exit 1
+fi
+echo "P: linbox: /etc/os-release -> ../usr/lib/os-release ($PRETTY_NAME)"
