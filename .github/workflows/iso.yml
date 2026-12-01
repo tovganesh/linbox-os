@@ -32,7 +32,7 @@ jobs:
             xargs -0 grep -lE '^#!/bin/(ba)?sh' |
             tee /dev/stderr | xargs shellcheck -x
       - name: python syntax
-        run: python3 -m py_compile tests/vm/boot-test.py tools/dep-closure.py
+        run: python3 -m py_compile tests/vm/boot-test.py tools/dep-closure.py packages/linbox-system/lib/linbox/*.py packages/linbox-system/bin/linbox packages/linbox-system/tests/*.py
 
   build:
     needs: lint

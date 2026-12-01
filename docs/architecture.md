@@ -161,7 +161,7 @@ All packages are Debian-native, built with `debhelper`, and live under
 3. **conffile hygiene.** Files under `/etc` are dpkg conffiles. Local admin
    edits trigger dpkg's prompt and are never silently overwritten. Files owned
    by other packages are changed only through `dpkg-divert`, documented in
-   `docs/system-modifications.md` (created in M2).
+   [`docs/system-modifications.md`](system-modifications.md).
 4. **No fragile scripts.** If a setting can't be a packaged default, it goes
    through rule 2.
 

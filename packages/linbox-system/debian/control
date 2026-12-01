@@ -1,0 +1,23 @@
+Source: linbox-system
+Section: admin
+Priority: optional
+Maintainer: Linbox OS Developers <os@linbox.in>
+Build-Depends: debhelper-compat (= 13), python3:any <!nocheck>
+Standards-Version: 4.7.2
+Homepage: https://github.com/tovganesh/linbox-os
+Rules-Requires-Root: no
+
+Package: linbox-system
+Architecture: all
+Depends: python3 (>= 3.11), ca-certificates, ${misc:Depends}
+Description: Linbox OS system tool
+ The linbox command for Linbox OS:
+  * linbox version: the Linbox OS release, update channel, image build and
+    installed Linbox packages;
+  * linbox doctor: read-only health checks of the Linbox repository, the
+    package database, disk space, memory, failed services, network access to
+    the repository, and Secure Boot.
+ .
+ Both commands accept --json. Commands that are planned but not implemented
+ yet exit with status 3 and say so. linbox doctor changes nothing; with
+ --offline it makes no network requests.

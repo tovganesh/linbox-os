@@ -1,0 +1,78 @@
+.TH LINBOX 1 "December 2026" "linbox-system 0.1.0" "Linbox OS"
+.SH NAME
+linbox \- Linbox OS system tool
+.SH SYNOPSIS
+.B linbox version
+.RB [ \-\-json ]
+.br
+.B linbox doctor
+.RB [ \-\-json ]
+.RB [ \-\-offline ]
+.br
+.B linbox
+.RB [ \-\-version | \-\-help ]
+.SH DESCRIPTION
+.B linbox
+reports on a Linbox OS system. It needs no root privileges and changes nothing.
+.SH COMMANDS
+.TP
+.B version
+Show the Linbox OS release (from
+.IR /etc/os-release ),
+the update channel (from
+.IR /etc/apt/sources.list.d/linbox.sources ),
+the image the system was installed from (from
+.IR /usr/share/linbox/build-info.json ),
+the Debian point release, the kernel and the installed
+.B linbox\-*
+packages.
+Anything that cannot be determined is shown as unknown.
+.TP
+.B doctor
+Run read-only health checks and print one line per check with its status:
+.B OK
+(healthy),
+.B WARN
+(works, but worth attention, or could not be confirmed),
+.B FAIL
+(broken, needs fixing) or
+.B SKIP
+(not applicable, or not run).
+Problems come with a suggested command; doctor never runs it for you.
+The checks are: the Linbox repository configuration and its archive keyring;
+the age of the downloaded package index; the dpkg database and held packages;
+free space on /, /var, /home, /boot and /boot/efi (where mounted separately);
+memory and swap; failed systemd units; network access to the repository; and
+the Secure Boot state.
+.SH OPTIONS
+.TP
+.B \-\-json
+Print machine-readable JSON instead of text.
+.TP
+.B \-\-offline
+(doctor) Skip the network check. Without it, doctor resolves
+.B apt.linbox.in
+and makes one HTTPS request for the repository's InRelease file, the same
+request
+.B apt update
+makes. Nothing is sent about the system.
+.SH EXIT STATUS
+.TP
+.B 0
+Success. For doctor: no check failed (warnings are allowed).
+.TP
+.B 1
+doctor found at least one failed check.
+.TP
+.B 2
+Usage error.
+.TP
+.B 3
+The command is planned but not implemented yet
+.RB ( update ", " recovery ", " support ", " hardware ).
+.SH FILES
+.I /usr/share/linbox/build-info.json
+.SH SEE ALSO
+.BR apt (8),
+.BR systemctl (1),
+.BR os-release (5)

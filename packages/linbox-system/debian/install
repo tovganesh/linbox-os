@@ -1,0 +1,2 @@
+bin/linbox usr/bin/
+lib/linbox/*.py usr/lib/linbox-system/linbox/

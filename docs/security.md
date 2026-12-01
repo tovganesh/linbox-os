@@ -27,6 +27,6 @@ Please don't open public issues for security problems.
   Migrations back up any file they change and never delete it.
 - **No automatic destructive cleanup.**
 - **Idempotent, documented changes.** Every system modification is listed in
-  `docs/system-modifications.md` (created with the first package that
+  [`docs/system-modifications.md`](system-modifications.md) (created with the first package that
   modifies the system).
 - **Linting.** All shell scripts pass `shellcheck`. Packages pass `lintian`.

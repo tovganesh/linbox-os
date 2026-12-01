@@ -1,0 +1,8 @@
+#!/usr/bin/python3 -IB
+"""linbox: Linbox OS system tool. See linbox(1)."""
+import sys
+
+sys.path.insert(0, "/usr/lib/linbox-system")
+from linbox.main import main  # noqa: E402
+
+sys.exit(main())

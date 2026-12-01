@@ -1,0 +1,14 @@
+#!/bin/sh
+# Give /usr/lib/os-release back to base-files (see preinst).
+set -e
+
+case "$1" in
+	remove | abort-install | disappear)
+		dpkg-divert --package linbox-base --remove --rename \
+			--divert /usr/lib/os-release.debian /usr/lib/os-release
+		;;
+esac
+
+#DEBHELPER#
+
+exit 0
