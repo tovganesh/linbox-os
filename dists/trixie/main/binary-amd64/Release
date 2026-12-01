@@ -1,0 +1,5 @@
+Component: main
+Origin: Linbox
+Label: Linbox
+Architecture: amd64
+Description: Linbox OS 1 (Debian 13 trixie) - stable channel

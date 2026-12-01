@@ -1,0 +1,60 @@
+Package: linbox-keyring
+Version: 0.1.0
+Architecture: all
+Maintainer: Linbox OS Developers <os@linbox.in>
+Installed-Size: 10
+Multi-Arch: foreign
+Homepage: https://github.com/tovganesh/linbox-os
+Priority: optional
+Section: misc
+Filename: pool/main/l/linbox-keyring/linbox-keyring_0.1.0_all.deb
+Size: 2224
+SHA256: be03f564c98dfb8791aa32aca8004fb1d458df06a210969a2d9702cfee110638
+SHA1: 925720e8bb2e0791580183b2851b26f7d0774954
+MD5sum: bc85be11ace0908a51282dea95fe12e1
+Description: Linbox OS archive signing keys
+ OpenPGP public keys that sign the Linbox OS APT repository
+ (https://apt.linbox.in). APT uses them through the Signed-By field in
+ /etc/apt/sources.list.d/linbox.sources, so they are trusted for the Linbox
+ repository only, never for other repositories.
+
+Package: linbox-repository
+Version: 0.1.0
+Architecture: all
+Maintainer: Linbox OS Developers <os@linbox.in>
+Installed-Size: 13
+Depends: linbox-keyring
+Homepage: https://github.com/tovganesh/linbox-os
+Priority: optional
+Section: admin
+Filename: pool/main/l/linbox-repository/linbox-repository_0.1.0_all.deb
+Size: 1820
+SHA256: ede659dd29f82d381fa685647f43a2bb79891e85cf47a969d66f616ff4e8684d
+SHA1: 514cb3eafdd6c04f1b847a116fd2ea2e72e9496e
+MD5sum: 477e80b2110747c76060e0ed0bfdf4bb
+Description: APT source for the Linbox OS repository
+ Adds https://apt.linbox.in to APT as /etc/apt/sources.list.d/linbox.sources,
+ restricted to the Linbox archive keys by Signed-By. Debian packages keep
+ coming from Debian's own mirrors.
+ .
+ The channel is trixie-testing during development. To change it, edit the
+ Suites line; dpkg keeps your edit on upgrades.
+
+Package: linbox-spike
+Version: 0.1.0
+Architecture: all
+Maintainer: Linbox OS Developers <os@linbox.in>
+Installed-Size: 10
+Homepage: https://github.com/tovganesh/linbox-os
+Priority: optional
+Section: misc
+Filename: pool/main/l/linbox-spike/linbox-spike_0.1.0_all.deb
+Size: 1608
+SHA256: 47264249df451c26e19dfde31921a76ed936da8e7c48dde257fe3fea23172ba0
+SHA1: 66fc97ea4a7bf31a1afa4c83f855d471e0c64ff4
+MD5sum: a87c93c17ddbf7f963d1b427fc7ab8c1
+Description: Linbox OS build-spike marker (M1 only)
+ Trivial package used by Milestone M1 to prove that a locally built Linbox
+ package reaches both the live image and a system installed from it.
+ It will be removed once the real linbox-* packages exist (M2).
+
