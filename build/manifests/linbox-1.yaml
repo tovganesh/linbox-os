@@ -19,14 +19,25 @@ base:                            # decision D1
   mirror: https://snapshot.debian.org/archive/debian/20261120T000000Z/
   security_mirror: https://snapshot.debian.org/archive/debian-security/20261120T000000Z/
 
+build:
+  # Container every build and CI job runs in. Pinned by tag AND digest: the floating
+  # debian:trixie tag moves past base.snapshot, and then apt would have to downgrade
+  # (e.g. libc6) to install build tools. Rule: never newer than base.snapshot; bump both
+  # together. Read by build/scripts/build-image.
+  image: "debian:trixie-20261104@sha256:9c6e381421d0f48d1b8133e573f33c185ee16cbf505eda9c4a8a4791b25ea8a6"
+
 display:                         # decision D2
   server: wayland
   xorg: false                    # no Xorg server, no X11 session
   xwayland: true                 # proposed: X11-only apps keep working inside Wayland
 
-repositories:                    # decision D5 — filled in M2
+repositories:                    # decision D5
   linbox:
-    channel: testing             # testing | stable
+    url: https://apt.linbox.in/  # GitHub Pages, published by .github/workflows/apt.yml
+    channel: testing             # testing (suite trixie-testing) | stable (suite trixie)
+
+packages:                        # Linbox packages from packages/ built into this image
+  - linbox-spike                 # M1 marker; replaced by linbox-desktop later in M2
 
 installer:                       # decision D4
   type: calamares

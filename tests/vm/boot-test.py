@@ -25,6 +25,7 @@ import threading
 import time
 
 LIVE_USER, LIVE_PASS = "user", "live"  # live-config defaults
+KMSG = re.compile(r"^\s*\[\s*\d+\.\d+\] ")  # a kernel log line on the serial console
 
 
 class Serial:
@@ -83,7 +84,10 @@ class Serial:
         m = self.wait_for(rf"{tag}-BEGIN\r?\n(.*?){tag}-END rc=(\d+)", timeout, pos, re.S)
         if not m:
             return None, ""
-        return int(m.group(2)), m.group(1).replace("\r", "").strip()
+        # The kernel also logs to this console (console=ttyS0). Drop its lines, e.g.
+        # "[   19.53] Lockdown: ...", so they are never mistaken for command output.
+        lines = [ln for ln in m.group(1).replace("\r", "").split("\n") if not KMSG.match(ln)]
+        return int(m.group(2)), "\n".join(lines).strip()
 
 
 class Monitor:
@@ -174,6 +178,8 @@ def main():
         ser.send(LIVE_PASS + "\n")
         check("live user login", ser.wait_for(r"user@\S+:\S*\$ ", 60))
         ser.run("export TERM=dumb PAGER=cat SYSTEMD_PAGER=cat SYSTEMD_COLORS=0")
+        # Keep further kernel messages off the console (they still reach dmesg).
+        ser.run("sudo dmesg --console-level emerg")
 
         rc, out = ser.run("dpkg-query -W -f='${Package} ${Version}\\n' linbox-spike")
         check("linbox-spike installed", rc == 0 and "linbox-spike 0.1.0" in out, out)
