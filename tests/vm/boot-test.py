@@ -8,6 +8,7 @@ Checks (Milestones M1, M2):
   * the OS identifies as Linbox OS (linbox-base, decision D7)
   * `linbox version` and `linbox doctor` run, and doctor agrees with the system
     (failed units, memory, Secure Boot) and reaches the Linbox repository
+  * zram swap is active as linbox-base configures it, and the fstrim timer is enabled
   * `apt update` against apt.linbox.in is clean
   * no Xorg server package is installed and no Xorg process runs
   * SDDM autologin starts a Plasma *Wayland* session (kwin_wayland running)
@@ -222,6 +223,7 @@ def main():
                   "doctor %s, systemctl %s" % (doc["failed-units"]["data"].get("failed"), failed.split()))
             _, mem = ser.run("awk '/^MemTotal:/ {print $2 * 1024}' /proc/meminfo")
             check("doctor: memory accurate", str(doc["memory"]["data"].get("total")) == mem.strip(), mem.strip())
+            check("doctor: zram reported", doc["memory"]["data"].get("zram") is True, doc["memory"]["summary"])
             check("doctor: secure boot enabled", doc["secure-boot"]["status"] == "ok",
                   doc["secure-boot"]["summary"])
             check("doctor: repository configured", doc["repository"]["status"] == "ok",
@@ -232,6 +234,20 @@ def main():
             # The in-image Linbox packages must be the published ones: nothing to downgrade.
             rc, out = ser.run("apt-get -s dist-upgrade 2>&1 | grep -E 'DOWNGRADED|^Inst linbox' || true")
             check("apt: no linbox downgrade", "DOWNGRADED" not in out, out[:300])
+
+        # System defaults from linbox-base: zram swap (half the RAM, at most 8 GiB, zstd) and,
+        # from Debian itself, the weekly fstrim timer.
+        rc, out = ser.run("grep -c '^/dev/zram0 ' /proc/swaps; cat /sys/block/zram0/comp_algorithm"
+                          " /sys/block/zram0/disksize; awk '/^MemTotal:/ {print $2}' /proc/meminfo")
+        z = [ln.strip() for ln in out.splitlines()]
+        try:
+            want = min(int(z[3]) * 1024 // 2, 8 * 1024 ** 3)
+            size_ok = abs(int(z[2]) - want) <= 2 * 1024 ** 2
+        except (IndexError, ValueError):
+            size_ok = False
+        check("zram swap active", rc == 0 and size_ok and z[0] == "1" and "[zstd]" in z[1], out.replace("\n", " | "))
+        rc, out = ser.run("systemctl is-enabled fstrim.timer")
+        check("fstrim timer enabled", out.strip() == "enabled", out)
 
         rc, out = ser.run("dpkg-query -W -f='${binary:Package} ${Status}\\n' 'xserver-xorg*' 'xorg' 2>/dev/null"
                           " | grep 'install ok installed' || true")

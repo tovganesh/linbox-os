@@ -138,7 +138,7 @@ All packages are Debian-native, built with `debhelper`, and live under
 |---|---|---|
 | `linbox-keyring` | data | Archive signing key(s) in `/usr/share/keyrings/`. |
 | `linbox-repository` | config | deb822 `/etc/apt/sources.list.d/linbox.sources` with `Signed-By`, channel selection. |
-| `linbox-base` | meta + config | Depends: keyring, repository, `linbox-system`; OS identity (D7); system defaults (e.g. `non-free-firmware` in sources, zram, fstrim). Shared by all editions. |
+| `linbox-base` | meta + config | Depends: keyring, repository, `linbox-system`; OS identity (D7); system defaults (zram swap; see [system-modifications.md](system-modifications.md)). `non-free-firmware` in the installed APT sources is set by the installer config (`linbox-installer-config`); `fstrim.timer` is already enabled by Debian. Shared by all editions. |
 | `linbox-system` | app | The `linbox` CLI (version, doctor, hardware, update, recovery, support) and the config-migration framework. |
 | `linbox-branding` | data | Wallpapers, colour scheme, icons, fonts, Plymouth and GRUB themes, desktop-neutral assets. |
 | `linbox-desktop-settings` | config | *(Plasma, per D3)* Linbox Global Theme, system-wide defaults in `/etc/xdg` (kdeglobals, kwinrc, panel layout, shortcuts), Konsole profile, SDDM theme. |
