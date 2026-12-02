@@ -1,0 +1,7 @@
+linbox-desktop (0.1.0) trixie-testing; urgency=medium
+
+  * Initial release (Milestone M2): the default edition's package selection,
+    KDE Plasma 6 on Wayland (decisions D2, D3), moved here from the
+    live-build package list.
+
+ -- Linbox OS Developers <os@linbox.in>  Wed, 02 Dec 2026 00:00:00 +0000

@@ -85,19 +85,21 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do
 done
 apt-get update -q 2>&1 | tee "$T/apt-update.log"
 if grep -qE '^(W|E):' "$T/apt-update.log"; then fail "apt update reported warnings or errors"; fi
-apt-cache policy linbox-spike | tee "$T/policy"
-grep -q '127.0.0.1:8765 trixie-testing/main' "$T/policy" || fail "linbox-spike not offered by the Linbox repository"
-DEBIAN_FRONTEND=noninteractive apt-get install -y -q linbox-spike
-[ -f /usr/share/linbox/marker ] || fail "linbox-spike did not install"
+# linbox-system: a real package from the repository, with a command to check.
+apt-cache policy linbox-system | tee "$T/policy"
+grep -q '127.0.0.1:8765 trixie-testing/main' "$T/policy" || fail "linbox-system not offered by the Linbox repository"
+DEBIAN_FRONTEND=noninteractive apt-get install -y -q linbox-system
+linbox --version || fail "linbox-system did not install"
 pass "apt update is clean and packages install from the repository"
 
 echo "==> 5. Promotion to stable"
-"$CI" promote linbox-spike 0.1.0
-grep -q '^Package: linbox-spike$' "$T/site/dists/trixie/main/binary-amd64/Packages" ||
-	fail "linbox-spike not in the stable index after promotion"
-grep -q '^Filename: pool/main/l/linbox-spike/linbox-spike_0.1.0_all.deb$' "$T/site/dists/trixie/main/binary-amd64/Packages" ||
+ver=$(dpkg-query -W -f='${Version}' linbox-system)
+"$CI" promote linbox-system "$ver"
+grep -q '^Package: linbox-system$' "$T/site/dists/trixie/main/binary-amd64/Packages" ||
+	fail "linbox-system not in the stable index after promotion"
+grep -q "^Filename: pool/main/l/linbox-system/linbox-system_${ver}_all.deb$" "$T/site/dists/trixie/main/binary-amd64/Packages" ||
 	fail "stable does not reference the same pool file as testing"
-if "$CI" promote linbox-spike 0.1.0; then fail "promoting the same version twice was accepted"; fi
+if "$CI" promote linbox-system "$ver"; then fail "promoting the same version twice was accepted"; fi
 if "$CI" promote linbox-keyring 9.9.9; then fail "promoting a version not in testing was accepted"; fi
 pass "promotion copies the tested .deb to stable and refuses anything else"
 

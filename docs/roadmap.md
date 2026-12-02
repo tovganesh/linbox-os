@@ -34,8 +34,9 @@ IDs (D1…) and risk IDs (R1…) refer to [architecture.md](architecture.md).
 - Packages: `linbox-keyring`, `linbox-repository`, `linbox-base`,
   `linbox-branding` (first pass), `linbox-desktop-settings` (first pass),
   `linbox-desktop`, `linbox-installer-config`.
-  Done: `linbox-keyring`, `linbox-repository`, and `linbox-base` (OS
-  identity, D7; zram swap). Debian already enables the weekly `fstrim.timer`.
+  Done: `linbox-keyring`, `linbox-repository`, `linbox-base` (OS
+  identity, D7; zram swap), and `linbox-desktop` (the default edition's
+  package selection, which replaced the M1 `linbox-spike` marker). Debian already enables the weekly `fstrim.timer`.
   `non-free-firmware` in the installed system's APT sources comes with
   `linbox-installer-config`, because the installer writes those sources.
 - `linbox-system` with `linbox version` and a read-only `linbox doctor`

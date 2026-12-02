@@ -4,7 +4,7 @@
 Checks (Milestones M1, M2):
   * firmware boots the ISO with Secure Boot enforced (kernel reports it)
   * the live system reaches a serial login and the live user can log in
-  * the Linbox test package is installed
+  * the linbox-desktop meta-package is installed
   * the OS identifies as Linbox OS (linbox-base, decision D7)
   * `linbox version` and `linbox doctor` run, and doctor agrees with the system
     (failed units, memory, Secure Boot) and reaches the Linbox repository
@@ -186,8 +186,8 @@ def main():
         # Keep further kernel messages off the console (they still reach dmesg).
         ser.run("sudo dmesg --console-level emerg")
 
-        rc, out = ser.run("dpkg-query -W -f='${Package} ${Version}\\n' linbox-spike")
-        check("linbox-spike installed", rc == 0 and "linbox-spike 0.1.0" in out, out)
+        rc, out = ser.run("dpkg-query -W -f='${Package} ${Status}\\n' linbox-desktop")
+        check("linbox-desktop installed", rc == 0 and "linbox-desktop install ok installed" in out, out)
 
         rc, out = ser.run("cat /usr/share/linbox/build-info.json")
         results["info"]["build_info"] = out

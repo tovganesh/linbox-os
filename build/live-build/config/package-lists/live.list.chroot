@@ -1,3 +1,12 @@
+# Live and installer only: not part of linbox-desktop.
+
+# Installer (decision D4); its settings move to linbox-installer-config.
+calamares
+calamares-settings-debian
+
+# VM integration for testing
+spice-vdagent
+
 # Live-session machinery (removed from the installed system by Calamares' packages module)
 live-boot
 live-config

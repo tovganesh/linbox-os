@@ -1,29 +1,19 @@
 # Linbox OS default edition: KDE Plasma 6 on Wayland only (decisions D2, D3).
-# M1 spike selection — becomes the linbox-desktop meta-package in M2.
-# Checked with tools/dep-closure.py; the build hook 9000-linbox-assert-no-xorg enforces it.
+# The selection itself is the linbox-desktop meta-package (packages/linbox-desktop),
+# built into the image from config/packages.chroot. The build hook
+# 9000-linbox-assert-no-xorg checks the result.
 
-kde-plasma-desktop
-plasma-workspace
-kwin-wayland
-xwayland
+linbox-desktop
+
+# Also named here so apt uses them for virtual dependencies: sddm's "xserver" (else apt
+# picks xnest once Xorg is excluded) and x-terminal-emulator (else zutty). Both are
+# already in linbox-desktop (Depends / Recommends); tests/packages checks this selection.
+xserver-xephyr
+konsole
 
 # "pkg-" = must not be installed. kde-plasma-desktop and sddm otherwise pull these in.
+# (linbox-desktop does not conflict with them, so that a user who installs Xorg on
+# purpose doesn't lose the meta-package and, after autoremove, the whole desktop.)
 xserver-xorg-
 xserver-xorg-core-
 kwin-x11-
-
-# SDDM greeter runs on Wayland (kwin_wayland), see /etc/sddm.conf.d/10-linbox-wayland.conf.
-# Debian's sddm package Depends on "xserver-xorg | xserver"; the nested Xephyr server is the
-# smallest provider of "xserver" and is never started. Tracked as risk R10.
-sddm
-xserver-xephyr
-
-konsole
-dolphin
-firefox-esr
-
-calamares
-calamares-settings-debian
-
-# VM integration for testing
-spice-vdagent

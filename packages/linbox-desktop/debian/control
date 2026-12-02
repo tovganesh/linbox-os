@@ -1,0 +1,36 @@
+Source: linbox-desktop
+Section: metapackages
+Priority: optional
+Maintainer: Linbox OS Developers <os@linbox.in>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Homepage: https://github.com/tovganesh/linbox-os
+Rules-Requires-Root: no
+
+Package: linbox-desktop
+Architecture: all
+Depends: linbox-base,
+         linbox-system,
+         kde-plasma-desktop,
+         plasma-workspace,
+         kwin-wayland,
+         xwayland,
+         dolphin,
+         xserver-xephyr,
+         sddm,
+         ${misc:Depends}
+Recommends: konsole,
+            firefox-esr
+Description: Linbox OS default edition: KDE Plasma 6 on Wayland
+ Installing this package gives a Debian 13 system the Linbox OS default
+ desktop: the Linbox base system and a curated KDE Plasma 6 session that
+ runs on Wayland only, with Xwayland for X11 applications.
+ .
+ SDDM is the display manager. Debian's sddm package requires an X server;
+ xserver-xephyr, a small nested server that is never started, satisfies
+ that (it is listed before sddm so that apt picks it instead of Xorg).
+ The Linbox OS image installs no Xorg server or X11 session.
+ .
+ The terminal (Konsole) and web browser (Firefox ESR) are recommended
+ rather than required, so they can be removed without removing this
+ package. The file manager (Dolphin) is part of Plasma itself.
