@@ -9,7 +9,8 @@
 #   1b. versions already on apt.linbox.in are rebuilt byte for byte
 #   2. lintian reports no errors or warnings
 #   3. linbox-base installs with its dependencies: the OS identifies as Linbox OS (D7),
-#      Debian's os-release is kept, and GRUB keeps its /EFI/debian directory
+#      Debian's os-release is kept, GRUB keeps its /EFI/debian directory, and zram is
+#      sized as documented (half the RAM, at most 8 GiB, zstd; /etc overrides win)
 #   4. `linbox version` and `linbox doctor` report this system accurately
 #   5. reinstalling keeps the diversion; removing restores Debian's os-release exactly
 set -euo pipefail
@@ -80,6 +81,27 @@ dist=$(
 [ "$dist" = "Debian GNU/Linux" ] || fail "GRUB_DISTRIBUTOR is '$dist': GRUB would leave /EFI/debian"
 pass "GRUB_DISTRIBUTOR is Debian's own value (EFI directory /EFI/debian)"
 
+# zram: run the generator in its test mode against the installed config, with a fake
+# /proc/meminfo, and read the device size it would create. Prints e.g. "3906MB".
+zram_size() { # MEMTOTAL_KB [ETC_DROPIN_CONTENT]
+	local r=$T/zram-root
+	rm -rf "$r" "$T/zram-out" && mkdir -p "$r/proc" "$r/usr/lib/systemd" "$T/zram-out"
+	cp -r /usr/lib/systemd/zram-generator.conf /usr/lib/systemd/zram-generator.conf.d "$r/usr/lib/systemd/"
+	if [ -n "${2-}" ]; then
+		mkdir -p "$r/etc/systemd/zram-generator.conf.d"
+		printf '%s\n' "$2" > "$r/etc/systemd/zram-generator.conf.d/60-local.conf"
+	fi
+	printf 'MemTotal: %s kB\n' "$1" > "$r/proc/meminfo"
+	ZRAM_GENERATOR_ROOT=$r /usr/lib/systemd/system-generators/zram-generator "$T/zram-out" 2>&1 |
+		sed -n 's/.*dev-zram0.swap (\/dev\/zram0 with \([0-9]*MB\)).*/\1/p'
+}
+grep -qx 'compression-algorithm = zstd' /usr/lib/systemd/zram-generator.conf.d/50-linbox.conf ||
+	fail "zram drop-in does not select zstd"
+[ "$(zram_size 8000000)" = 3906MB ] || fail "8 GB RAM: zram is $(zram_size 8000000), expected half"
+[ "$(zram_size 33000000)" = 8192MB ] || fail "32 GB RAM: zram is $(zram_size 33000000), expected the 8 GiB cap"
+[ "$(zram_size 33000000 $'[zram0]\nzram-size = 2048')" = 2048MB ] || fail "an /etc override does not win"
+pass "zram: half the RAM up to 8 GiB, zstd; /etc overrides it"
+
 echo "==> 4. linbox command"
 linbox --version
 linbox version
@@ -138,6 +160,7 @@ apt-get remove -y -q linbox-base >/dev/null
 dpkg --verify base-files || fail "base-files files differ from the package"
 apt-get purge -y -q linbox-base >/dev/null
 [ ! -e /etc/default/grub.d/grub-linbox.cfg ] || fail "purge left the GRUB snippet"
+[ ! -e /usr/lib/systemd/zram-generator.conf.d/50-linbox.conf ] || fail "remove left the zram drop-in"
 pass "remove restores Debian's os-release byte for byte; purge cleans up"
 
 echo "All package tests passed."
