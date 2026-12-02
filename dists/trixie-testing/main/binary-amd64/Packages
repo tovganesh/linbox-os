@@ -1,17 +1,17 @@
 Package: linbox-base
-Version: 0.1.0
+Version: 0.2.0
 Architecture: all
 Maintainer: Linbox OS Developers <os@linbox.in>
-Installed-Size: 17
-Depends: base-files (>= 13), linbox-keyring, linbox-repository, linbox-system
+Installed-Size: 20
+Depends: base-files (>= 13), linbox-keyring, linbox-repository, linbox-system, systemd-zram-generator
 Homepage: https://github.com/tovganesh/linbox-os
 Priority: optional
 Section: admin
-Filename: pool/main/l/linbox-base/linbox-base_0.1.0_all.deb
-Size: 2584
-SHA256: 377d8c4372ade9ce497684708b5dcc3d12b3dbb9184a73f392fe20c2879c753a
-SHA1: c01cf85dea22873083042aeefd950012a80e024b
-MD5sum: d4bd9fb27e28cfc23b2a1b1fd319b2eb
+Filename: pool/main/l/linbox-base/linbox-base_0.2.0_all.deb
+Size: 3296
+SHA256: edd0bf0db93cc4b7a17a815abd1283872999253a921ad5f33000945bfe51c152
+SHA1: ef8f1033226c555c0eb51da51757ae2454dc30ab
+MD5sum: 98454052f2470027e80df1a7fa9312a1
 Description: Linbox OS base system
  Makes a Debian 13 system a Linbox OS system. It is shared by every Linbox
  OS edition and pulls in the Linbox archive keyring, the Linbox APT source
@@ -22,6 +22,10 @@ Description: Linbox OS base system
  /usr/lib/os-release.debian, and restored when this package is removed.
  It also keeps GRUB's EFI directory at /EFI/debian, where Debian's signed
  GRUB expects it.
+ .
+ It turns on compressed swap in RAM (zram): half the RAM, at most 8 GiB,
+ compressed with zstd. The setting is a drop-in in
+ /usr/lib/systemd/zram-generator.conf.d/ and can be overridden in /etc.
 
 Package: linbox-keyring
 Version: 0.1.0

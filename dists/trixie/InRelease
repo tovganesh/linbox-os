@@ -4,7 +4,7 @@ Hash: SHA512
 Origin: Linbox
 Label: Linbox
 Codename: trixie
-Date: Tue, 01 Dec 2026 15:41:15 UTC
+Date: Wed, 02 Dec 2026 04:30:25 UTC
 Architectures: amd64
 Components: main
 Description: Linbox OS 1 (Debian 13 trixie) - stable channel
@@ -22,8 +22,8 @@ SHA256:
  0ebe2030732d5f7ca2bc0f91a02cb0558373a3bfa81dbd9d59fe412111406413 126 main/binary-amd64/Release
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQTWBB0xU6GndMQ9y4MZpRer3eVdxgUCaw7qnAAKCRAZpRer3eVd
-xrztAP9sL36MppQ5b3hzXb61VUIoSUKygQC92+SkEBjiNnRUzAD8D01TcsSKu4pY
-XrXMHBNS+0PBp/StkYYQEWYhzlTseQo=
-=4v+6
+iHUEARYKAB0WIQTWBB0xU6GndMQ9y4MZpRer3eVdxgUCaw+e4wAKCRAZpRer3eVd
+xlIYAQDqOvuNkhtIRAAXvTTZKmiMcN0DJYMdRrnaurB3or8jYgD9ECQNVBzh8sXm
+eMov6+yS1bJPfqtydwY0eEWgudCbDwg=
+=UkU4
 -----END PGP SIGNATURE-----
