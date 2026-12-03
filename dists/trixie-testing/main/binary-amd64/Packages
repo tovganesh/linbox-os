@@ -27,6 +27,35 @@ Description: Linbox OS base system
  compressed with zstd. The setting is a drop-in in
  /usr/lib/systemd/zram-generator.conf.d/ and can be overridden in /etc.
 
+Package: linbox-desktop
+Version: 0.1.0
+Architecture: all
+Maintainer: Linbox OS Developers <os@linbox.in>
+Installed-Size: 8
+Depends: linbox-base, linbox-system, kde-plasma-desktop, plasma-workspace, kwin-wayland, xwayland, dolphin, xserver-xephyr, sddm
+Recommends: konsole, firefox-esr
+Homepage: https://github.com/tovganesh/linbox-os
+Priority: optional
+Section: metapackages
+Filename: pool/main/l/linbox-desktop/linbox-desktop_0.1.0_all.deb
+Size: 1912
+SHA256: 51440c4ee28d5b07a33baeb9522f9fec664a60416fc15c5a0fdfaa4f9c8b3b39
+SHA1: f33e7b1dd0b9d4f99cdc6eb825e2ef771a63e7bc
+MD5sum: 4cb84d31566d486b2eefeed899b0c73b
+Description: Linbox OS default edition: KDE Plasma 6 on Wayland
+ Installing this package gives a Debian 13 system the Linbox OS default
+ desktop: the Linbox base system and a curated KDE Plasma 6 session that
+ runs on Wayland only, with Xwayland for X11 applications.
+ .
+ SDDM is the display manager. Debian's sddm package requires an X server;
+ xserver-xephyr, a small nested server that is never started, satisfies
+ that (it is listed before sddm so that apt picks it instead of Xorg).
+ The Linbox OS image installs no Xorg server or X11 session.
+ .
+ The terminal (Konsole) and web browser (Firefox ESR) are recommended
+ rather than required, so they can be removed without removing this
+ package. The file manager (Dolphin) is part of Plasma itself.
+
 Package: linbox-keyring
 Version: 0.1.0
 Architecture: all
