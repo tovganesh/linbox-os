@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="200" viewBox="0 0 480 200">
+  <!-- Placeholder welcome image (first pass; replaced by linbox-branding). -->
+  <rect x="20" y="36" width="128" height="128" rx="28" fill="#1e293b"/>
+  <path d="M60 64 V124 H108" fill="none" stroke="#60a5fa" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="172" y="116" font-family="sans-serif" font-size="52" font-weight="600" fill="#1e293b">Linbox OS</text>
+</svg>

@@ -1,0 +1,16 @@
+#!/bin/sh
+# Calamares step (linbox-installer-config): speed up dpkg in the target while the
+# installer runs, and sync and undo that afterwards.
+#   dpkg-unsafe-io ROOT      dpkg-unsafe-io -u ROOT
+set -eu
+undo=false
+if [ "${1-}" = -u ]; then undo=true; shift; fi
+root=${1:?usage: dpkg-unsafe-io [-u] ROOT}
+cfg=$root/etc/dpkg/dpkg.cfg.d/linbox-installer-unsafe-io
+
+if $undo; then
+	rm -f "$cfg"
+	sync
+else
+	echo force-unsafe-io > "$cfg"
+fi

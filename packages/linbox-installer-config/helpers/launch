@@ -1,0 +1,12 @@
+#!/bin/sh
+# Starts the Calamares installer as root from the live session ("Install Linbox OS").
+# Calamares runs through Xwayland: pkexec does not pass the Wayland session on.
+
+# live-build's /etc/fstab confuses Calamares' partitioning; put it back afterwards.
+sudo mv /etc/fstab /etc/fstab.orig.calamares
+xhost +si:localuser:root
+pkexec calamares
+rc=$?
+xhost -si:localuser:root
+sudo mv /etc/fstab.orig.calamares /etc/fstab
+exit $rc

@@ -1,0 +1,41 @@
+# Linbox OS branding for Calamares (first pass; artwork comes with linbox-branding).
+# No uploadServer: the installer never sends its log anywhere.
+---
+componentName: linbox
+
+welcomeStyleCalamares: true
+welcomeExpandingLogo:  true
+windowExpanding:       normal
+windowSize:            800px,580px
+windowPlacement:       center
+sidebar:               widget
+navigation:            widget
+
+strings:
+    productName:         Linbox OS
+    shortProductName:    Linbox
+    version:             1.0 Developer Preview
+    shortVersion:        1.0
+    versionedName:       Linbox OS 1.0
+    shortVersionedName:  Linbox 1.0
+    # Only used for the boot loader name; the EFI directory stays /EFI/debian
+    # (efiBootloaderId in modules/bootloader.conf).
+    bootloaderEntryName: Linbox OS
+    productUrl:          https://linbox.in
+    supportUrl:          https://github.com/tovganesh/linbox-os/issues
+    knownIssuesUrl:      https://github.com/tovganesh/linbox-os/issues
+    releaseNotesUrl:     https://github.com/tovganesh/linbox-os
+
+images:
+    productLogo:    "logo.svg"
+    productIcon:    "logo.svg"
+    productWelcome: "welcome.svg"
+
+slideshow:    "show.qml"
+slideshowAPI: 2
+
+style:
+    SidebarBackground:        "#1e293b"
+    SidebarText:              "#ffffff"
+    SidebarTextCurrent:       "#ffffff"
+    SidebarBackgroundCurrent: "#2563eb"

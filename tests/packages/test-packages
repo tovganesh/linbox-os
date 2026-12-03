@@ -16,6 +16,9 @@
 #   6. linbox-desktop resolves (simulated, not installed) to Plasma on Wayland: SDDM with
 #      Xephyr and no Xorg server or kwin-x11 from its dependencies; the image's package
 #      lists resolve with no other X server or terminal; Konsole and Firefox can be left out
+#   7. linbox-installer-config: every Calamares config parses and every step exists,
+#      GRUB stays in /EFI/debian, the partition and swap defaults, branding without log
+#      upload; the helpers write deb822 Debian sources with non-free-firmware
 set -euo pipefail
 
 SRC=$(cd "$(dirname "$0")/../.." && pwd -P)
@@ -28,7 +31,7 @@ osval() (
 	. "$1" && eval "printf '%s' \"\${$2-}\""
 )
 
-"$SRC/build/scripts/setup-build-env" lintian grub2-common jq curl ca-certificates
+"$SRC/build/scripts/setup-build-env" lintian grub2-common jq curl ca-certificates python3-yaml
 
 echo "==> 1. Build"
 # A caller's SOURCE_DATE_EPOCH (build-iso sets one) must not change the packages.
@@ -63,8 +66,9 @@ pass "lintian clean"
 
 echo "==> 3. Install linbox-base"
 sha_debian=$(sha256sum /usr/lib/os-release | cut -d' ' -f1)
-# Everything but the desktop meta-package, which step 6 resolves without installing Plasma.
-mapfile -t base_debs < <(find "$T/debs" -name 'linbox-*.deb' ! -name 'linbox-desktop_*' | sort)
+# Everything but the desktop meta-package (step 6 resolves it without installing Plasma)
+# and the live-only installer config (step 7 checks it unpacked).
+mapfile -t base_debs < <(find "$T/debs" -name 'linbox-*.deb' ! -name 'linbox-desktop_*' 	! -name 'linbox-installer-config_*' | sort)
 DEBIAN_FRONTEND=noninteractive apt-get install -y -q "${base_debs[@]}" >/dev/null
 id="$(osval /etc/os-release ID) $(osval /etc/os-release ID_LIKE) $(osval /etc/os-release VERSION_CODENAME)"
 [ "$id" = "linbox debian trixie" ] || fail "os-release says: $id"
@@ -198,5 +202,47 @@ resolve xserver-xorg- xserver-xorg-core- kwin-x11- > "$T/resolved" ||
 resolve xserver-xorg- xserver-xorg-core- kwin-x11- konsole- firefox-esr- > "$T/resolved" ||
 	fail "Konsole or Firefox cannot be left out"
 pass "the image's selection resolves without Xorg, xnest or zutty; Konsole and Firefox are optional"
+
+echo "==> 7. linbox-installer-config"
+ic=$T/installer-config
+dpkg-deb -x "$T"/debs/linbox-installer-config_*.deb "$ic"
+# Module names the calamares package provides, from its file list (not installed: Qt).
+(cd "$T" && apt-get download -q -o APT::Sandbox::User=root calamares >/dev/null)
+dpkg-deb -c "$T"/calamares_*.deb | awk '{print $NF}' |
+	sed -n 's|.*/calamares/modules/\([^/]*\)/module\.desc$|\1|p' > "$T/calamares-modules"
+grep -qx unpackfs "$T/calamares-modules" || fail "could not list Calamares' modules"
+python3 "$SRC/tests/packages/check-calamares-config.py" "$ic" "$T/calamares-modules"
+pass "Calamares configuration is consistent; Secure Boot, partitioning and branding as documented"
+
+# The helpers, against a scratch target root. chroot apt-get fails there: the helper
+# must carry on, as it does offline.
+tgt=$T/target
+mkdir -p "$tgt/etc/apt/sources.list.d" "$tgt/etc/dpkg/dpkg.cfg.d"
+echo "deb http://deb.debian.org/debian/ trixie main" > "$tgt/etc/apt/sources.list"
+echo "Types: deb" > "$tgt/etc/apt/sources.list.d/linbox.sources"
+"$ic/usr/lib/linbox/installer/sources-final" "$tgt" 2>/dev/null || fail "sources-final failed"
+[ ! -e "$tgt/etc/apt/sources.list" ] || fail "sources-final left the live sources.list"
+[ -e "$tgt/etc/apt/sources.list.d/linbox.sources" ] || fail "sources-final removed the Linbox source"
+deb822=$tgt/etc/apt/sources.list.d/debian.sources
+[ "$(grep -c '^Components: main non-free-firmware$' "$deb822")" -eq 2 ] ||
+	fail "debian.sources lacks non-free-firmware"
+for suites in 'trixie trixie-updates' trixie-security; do
+	grep -qx "Suites: $suites" "$deb822" || fail "debian.sources lacks suites $suites"
+done
+[ "$(grep -c '^Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp$' "$deb822")" -eq 2 ] ||
+	fail "debian.sources is not signed by Debian's keyring"
+# apt itself must accept the file (only it, in a scratch state directory).
+mkdir -p "$T/apt-parts" "$T/apt-lists/partial"
+cp "$deb822" "$T/apt-parts/"
+apt-get -o Dir::Etc::SourceList=/dev/null -o Dir::Etc::SourceParts="$T/apt-parts" \
+	-o Dir::State::Lists="$T/apt-lists" --print-uris update > "$T/uris" 2>&1 ||
+	{ cat "$T/uris" >&2; fail "apt cannot parse debian.sources"; }
+grep -q "security.debian.org/debian-security/dists/trixie-security/InRelease" "$T/uris" ||
+	{ cat "$T/uris" >&2; fail "apt does not see the security suite"; }
+"$ic/usr/lib/linbox/installer/dpkg-unsafe-io" "$tgt"
+[ -s "$tgt/etc/dpkg/dpkg.cfg.d/linbox-installer-unsafe-io" ] || fail "dpkg-unsafe-io did not configure dpkg"
+"$ic/usr/lib/linbox/installer/dpkg-unsafe-io" -u "$tgt"
+[ ! -e "$tgt/etc/dpkg/dpkg.cfg.d/linbox-installer-unsafe-io" ] || fail "dpkg-unsafe-io -u left its config"
+pass "installed system gets deb822 Debian sources with non-free-firmware; the Linbox source is kept"
 
 echo "All package tests passed."

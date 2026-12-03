@@ -1,0 +1,8 @@
+linbox-installer-config (0.1.0) trixie-testing; urgency=medium
+
+  * Initial release (Milestone M2): Calamares settings that replace
+    calamares-settings-debian, with GRUB kept in /EFI/debian, deb822
+    Debian sources with non-free-firmware, ext4 and no swap partition by
+    default, and first-pass Linbox OS branding.
+
+ -- Linbox OS Developers <os@linbox.in>  Thu, 03 Dec 2026 00:00:00 +0000

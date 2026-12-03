@@ -1,0 +1,30 @@
+Source: linbox-installer-config
+Section: admin
+Priority: optional
+Maintainer: Linbox OS Developers <os@linbox.in>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Homepage: https://github.com/tovganesh/linbox-os
+Rules-Requires-Root: no
+
+Package: linbox-installer-config
+Architecture: all
+Depends: calamares,
+         cryptsetup,
+         keyutils,
+         rsync,
+         pkexec,
+         x11-xserver-utils,
+         xdg-user-dirs,
+         ${misc:Depends}
+Conflicts: calamares-settings-debian
+Description: Linbox OS installer settings for Calamares (live media only)
+ Configures the Calamares installer on the Linbox OS live image: the
+ installation steps, partitioning defaults (ext4, no swap partition), APT
+ sources for the installed system, Linbox OS branding and the "Install
+ Linbox OS" launcher. It replaces calamares-settings-debian.
+ .
+ GRUB is installed to /EFI/debian, the directory that Debian's signed GRUB
+ expects, so installed systems boot with Secure Boot enabled.
+ .
+ The installer removes this package from the installed system.

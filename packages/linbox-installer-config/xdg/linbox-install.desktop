@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Install Linbox OS
+GenericName=System Installer
+Comment=Install Linbox OS to this computer
+Exec=/usr/lib/linbox/installer/launch
+Icon=calamares
+Terminal=false
+Categories=Qt;System;
+Keywords=calamares;install;installer;linbox;
+StartupWMClass=calamares
+StartupNotify=true

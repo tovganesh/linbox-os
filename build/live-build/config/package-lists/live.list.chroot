@@ -1,8 +1,9 @@
 # Live and installer only: not part of linbox-desktop.
 
-# Installer (decision D4); its settings move to linbox-installer-config.
-calamares
-calamares-settings-debian
+# Installer (decision D4): Calamares with Linbox's settings (packages/linbox-installer-config,
+# which replaces calamares-settings-debian). Its boot loader packages are in the medium's
+# pool, see installer-*.list.binary.
+linbox-installer-config
 
 # VM integration for testing
 spice-vdagent

@@ -1,0 +1,3 @@
+# Package pool on the live medium, BIOS boot (see installer-efi.list.binary).
+# A separate list because grub-pc and grub-efi-amd64 conflict.
+grub-pc

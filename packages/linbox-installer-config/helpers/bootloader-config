@@ -1,0 +1,30 @@
+#!/bin/sh
+# Calamares step (linbox-installer-config): install the boot loader packages into
+# the target from the live medium's pool, before Calamares runs grub-install.
+#   bootloader-config ROOT
+set -eu
+root=${1:?usage: bootloader-config ROOT}
+
+if [ -d /sys/firmware/efi ]; then
+	# Signed GRUB and shim: Secure Boot works with Debian's chain (installed to /EFI/debian).
+	pkgs="grub-efi-amd64 grub-efi-amd64-signed shim-signed efibootmgr"
+else
+	pkgs="grub-pc"
+fi
+
+# Full-disk encryption: unlock tools in the initramfs, and keep it private.
+case $(findmnt -n -o SOURCE --target "$root") in
+/dev/mapper/*)
+	pkgs="$pkgs cryptsetup cryptsetup-initramfs keyutils"
+	echo UMASK=0077 > "$root/etc/initramfs-tools/conf.d/initramfs-permissions"
+	;;
+esac
+
+echo "Installing boot loader packages: $pkgs"
+# shellcheck disable=SC2086 # word splitting of the package list is intended
+DEBIAN_FRONTEND=noninteractive chroot "$root" apt-get -y install $pkgs
+
+# Let GRUB list other operating systems (dual boot), as Debian's installer does.
+if [ -f "$root/etc/default/grub" ]; then
+	sed -i 's/^#GRUB_DISABLE_OS_PROBER=false$/GRUB_DISABLE_OS_PROBER=false/' "$root/etc/default/grub"
+fi
