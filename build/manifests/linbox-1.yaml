@@ -37,11 +37,11 @@ repositories:                    # decision D5
     channel: testing             # testing (suite trixie-testing) | stable (suite trixie)
 
 packages:                        # Linbox packages from packages/ built into this image
-  - linbox-spike                 # M1 marker; replaced by linbox-desktop later in M2
   - linbox-keyring
   - linbox-repository
   - linbox-system
   - linbox-base                  # OS identity (D7); depends on the three above
+  - linbox-desktop               # default edition: Plasma 6 on Wayland; depends on linbox-base
 
 installer:                       # decision D4
   type: calamares
@@ -50,7 +50,7 @@ editions:
   default:
     desktop: plasma              # decision D3 — KDE Plasma 6 on Wayland
     install:
-      - linbox-desktop           # meta-package; pulls linbox-base, branding, settings
+      - linbox-desktop           # meta-package; pulls linbox-base (branding, settings: later in M2)
     live_only:
       - linbox-installer-config  # Calamares config + branding, not copied to the target
   # focus:                       # future Hyprland edition — reuses linbox-base

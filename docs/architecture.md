@@ -142,7 +142,7 @@ All packages are Debian-native, built with `debhelper`, and live under
 | `linbox-system` | app | The `linbox` CLI (version, doctor, hardware, update, recovery, support) and the config-migration framework. |
 | `linbox-branding` | data | Wallpapers, colour scheme, icons, fonts, Plymouth and GRUB themes, desktop-neutral assets. |
 | `linbox-desktop-settings` | config | *(Plasma, per D3)* Linbox Global Theme, system-wide defaults in `/etc/xdg` (kdeglobals, kwinrc, panel layout, shortcuts), Konsole profile, SDDM theme. |
-| `linbox-desktop` | meta | Default edition: Depends `linbox-base`, `linbox-branding`, `linbox-desktop-settings`, a curated Plasma subset (not `task-kde-desktop`), and Xwayland. |
+| `linbox-desktop` | meta | Default edition. Depends: `linbox-base`, `linbox-system`, a curated Plasma subset (`kde-plasma-desktop`, not `task-kde-desktop`), `kwin-wayland`, Xwayland, SDDM with `xserver-xephyr` (R10); Recommends: Konsole, Firefox ESR. `linbox-branding` and `linbox-desktop-settings` are added when they exist. It does not conflict with Xorg: removing a meta-package and running `apt autoremove` would remove the whole desktop. The image excludes Xorg in its package list instead, and a build hook checks it. |
 | `linbox-installer-config` | config | Calamares settings, branding, slideshow. Live session only. |
 | `linbox-developer` | app | Developer Setup GUI plus profile definitions (Phase 3). |
 | `linbox-hardware` | data + config | Per-model quirks keyed on DMI, the hardware DB snapshot (Phase 4). |

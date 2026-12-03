@@ -13,6 +13,9 @@
 #      sized as documented (half the RAM, at most 8 GiB, zstd; /etc overrides win)
 #   4. `linbox version` and `linbox doctor` report this system accurately
 #   5. reinstalling keeps the diversion; removing restores Debian's os-release exactly
+#   6. linbox-desktop resolves (simulated, not installed) to Plasma on Wayland: SDDM with
+#      Xephyr and no Xorg server or kwin-x11 from its dependencies; the image's package
+#      lists resolve with no other X server or terminal; Konsole and Firefox can be left out
 set -euo pipefail
 
 SRC=$(cd "$(dirname "$0")/../.." && pwd -P)
@@ -60,7 +63,9 @@ pass "lintian clean"
 
 echo "==> 3. Install linbox-base"
 sha_debian=$(sha256sum /usr/lib/os-release | cut -d' ' -f1)
-DEBIAN_FRONTEND=noninteractive apt-get install -y -q "$T"/debs/linbox-*.deb >/dev/null
+# Everything but the desktop meta-package, which step 6 resolves without installing Plasma.
+mapfile -t base_debs < <(find "$T/debs" -name 'linbox-*.deb' ! -name 'linbox-desktop_*' | sort)
+DEBIAN_FRONTEND=noninteractive apt-get install -y -q "${base_debs[@]}" >/dev/null
 id="$(osval /etc/os-release ID) $(osval /etc/os-release ID_LIKE) $(osval /etc/os-release VERSION_CODENAME)"
 [ "$id" = "linbox debian trixie" ] || fail "os-release says: $id"
 [ "$(osval /usr/lib/os-release.debian ID)" = debian ] || fail "Debian's os-release was not kept"
@@ -162,5 +167,36 @@ apt-get purge -y -q linbox-base >/dev/null
 [ ! -e /etc/default/grub.d/grub-linbox.cfg ] || fail "purge left the GRUB snippet"
 [ ! -e /usr/lib/systemd/zram-generator.conf.d/50-linbox.conf ] || fail "remove left the zram drop-in"
 pass "remove restores Debian's os-release byte for byte; purge cleans up"
+
+echo "==> 6. linbox-desktop dependencies (simulated)"
+apt-get update -q >/dev/null
+# Packages apt would install for linbox-desktop plus EXTRA (apt-get install arguments).
+resolve() { # EXTRA...
+	apt-get -s install "$T"/debs/linbox-*.deb "$@" > "$T/sim" 2>&1 ||
+		{ tail -20 "$T/sim" >&2; return 1; }
+	awk '/^Inst / {print $2}' "$T/sim" | sort
+}
+has() { grep -qx "$1" "$T/resolved"; }
+resolve --no-install-recommends > "$T/resolved" || fail "linbox-desktop does not resolve"
+for pkg in linbox-base kde-plasma-desktop plasma-workspace kwin-wayland xwayland dolphin sddm xserver-xephyr; do
+	has "$pkg" || fail "linbox-desktop does not pull in $pkg"
+done
+for pkg in xserver-xorg xserver-xorg-core kwin-x11 xnest; do
+	! has "$pkg" || fail "linbox-desktop's dependencies pull in $pkg"
+done
+pass "linbox-desktop depends on Plasma on Wayland, SDDM with Xephyr, and no Xorg server"
+# As the image installs it: with Recommends, and the live-build package lists' entries.
+lists=$SRC/build/live-build/config/package-lists
+mapfile -t image < <(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$lists"/*.list.chroot | grep -vx linbox-desktop)
+resolve "${image[@]}" > "$T/resolved" || fail "the image's package lists do not resolve"
+for pkg in xserver-xorg xserver-xorg-core kwin-x11 xnest zutty; do
+	! has "$pkg" || fail "the image would install $pkg"
+done
+resolve xserver-xorg- xserver-xorg-core- kwin-x11- > "$T/resolved" ||
+	fail "linbox-desktop needs Xorg when the image excludes it"
+{ has konsole && has firefox-esr; } || fail "Konsole and Firefox are not recommended"
+resolve xserver-xorg- xserver-xorg-core- kwin-x11- konsole- firefox-esr- > "$T/resolved" ||
+	fail "Konsole or Firefox cannot be left out"
+pass "the image's selection resolves without Xorg, xnest or zutty; Konsole and Firefox are optional"
 
 echo "All package tests passed."

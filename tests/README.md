@@ -22,6 +22,10 @@ container:
   deliberately broken keyring
 - reinstalls, removes and purges the packages, and checks that Debian's
   `os-release` comes back byte for byte
+- resolves `linbox-desktop` with apt (simulated, so Plasma is not
+  downloaded): its dependencies bring Plasma on Wayland and SDDM with Xephyr
+  but no Xorg server or `kwin-x11`; the image's package lists resolve with
+  no Xorg, `xnest` or `zutty`; Konsole and Firefox can be left out
 
 [`apt/test-repo`](apt/test-repo) tests the APT repository tooling with a
 throwaway key (see [docs/apt-repository.md](../docs/apt-repository.md)).
@@ -33,7 +37,7 @@ throwaway key (see [docs/apt-repository.md](../docs/apt-repository.md)).
 | `lint` | Build scripts and hooks pass `shellcheck`; Python tools compile. |
 | `build` (×2) | The ISO builds from the pinned Debian snapshot. The build fails if any Xorg component is installed (hook `9000-linbox-assert-no-xorg`). |
 | `reproducibility` | Two independent builds of the same commit produce identical package manifests. |
-| `boot-test` | [`vm/boot-test.py`](vm/boot-test.py) boots the ISO in QEMU/OVMF **with Secure Boot enforced**. It checks that the live user can log in over serial, that `linbox-spike` is installed, that the OS identifies as Linbox OS, that `linbox version` reports this build, and that `linbox doctor` agrees with the system (failed units, memory, Secure Boot) and reaches `apt.linbox.in`. It also checks that `apt update` is clean and has no Linbox package to downgrade, that zram swap is active with the configured size and zstd, that `fstrim.timer` is enabled, that no Xorg packages or processes exist, and that SDDM autologin starts a Plasma **Wayland** session (`kwin_wayland`). It saves the serial log and a screenshot. |
+| `boot-test` | [`vm/boot-test.py`](vm/boot-test.py) boots the ISO in QEMU/OVMF **with Secure Boot enforced**. It checks that the live user can log in over serial, that `linbox-desktop` is installed, that the OS identifies as Linbox OS, that `linbox version` reports this build, and that `linbox doctor` agrees with the system (failed units, memory, Secure Boot) and reaches `apt.linbox.in`. It also checks that `apt update` is clean and has no Linbox package to downgrade, that zram swap is active with the configured size and zstd, that `fstrim.timer` is enabled, that no Xorg packages or processes exist, and that SDDM autologin starts a Plasma **Wayland** session (`kwin_wayland`). It saves the serial log and a screenshot. |
 
 ## Manual (M1): install to disk with Calamares
 
@@ -48,7 +52,7 @@ Calamares has no unattended mode, so this step is manual for now.
 3. Reboot into the installed system and run these commands. Record the
    results in the M1 PR:
    ```sh
-   cat /usr/share/linbox/marker                                   # test package reached the target
+   dpkg -l linbox-desktop linbox-base                             # Linbox packages reached the target
    dpkg -l | grep -E 'xserver-xorg|live-boot'                     # expect: none
    loginctl show-session "$XDG_SESSION_ID" -p Type                # expect: Type=wayland
    mokutil --sb-state 2>/dev/null || sudo dmesg | grep -i 'secure boot'
