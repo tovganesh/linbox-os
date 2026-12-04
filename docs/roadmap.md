@@ -12,7 +12,7 @@ IDs (D1…) and risk IDs (R1…) refer to [architecture.md](architecture.md).
 - **Exit:** D4–D13 approved or amended. D1 (Debian 13), D2 (Wayland only)
   and D3 (KDE Plasma 6) are already decided.
 
-## M1 — Build spike (Phase 2a) — done, except the manual Calamares install check
+## M1 — Build spike (Phase 2a) — done
 
 - Linux build environment: a privileged Debian 13 container in CI, plus a
   local VM or WSL2 (R6).
@@ -54,7 +54,10 @@ IDs (D1…) and risk IDs (R1…) refer to [architecture.md](architecture.md).
 - The ISO ships with build-info, SHA256SUMS and a package manifest.
 - **Exit:** installs in a VM (UEFI and Secure Boot), boots to a branded
   Wayland session with no Xorg installed, `apt update && apt full-upgrade` is
-  clean, and `linbox doctor` output is accurate.
+  clean, and `linbox doctor` output is accurate. Tested on every ISO change by
+  the `install-test` CI job (Calamares driven by keyboard in QEMU/OVMF, offline,
+  then the installed system); encryption and other hypervisors are manual
+  ([tests/README.md](../tests/README.md)).
 
 ## M3 — Developer experience (Phase 3)
 

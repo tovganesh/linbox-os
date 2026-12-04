@@ -14,7 +14,7 @@ Checks (Milestones M1, M2):
   * no Xorg server package is installed and no Xorg process runs
   * SDDM autologin starts a Plasma *Wayland* session (kwin_wayland running)
 
-The Calamares install to disk is NOT automated here; see tests/README.md.
+The Calamares install to disk is tested by install-test.py.
 
 Usage: boot-test.py ISO OUTDIR [--ovmf-code F] [--ovmf-vars F]
 Requires: qemu-system-x86_64 with KVM, OVMF Secure Boot firmware (Debian/Ubuntu "ovmf").
@@ -23,107 +23,21 @@ import argparse
 import json
 import os
 import re
-import shutil
-import socket
-import subprocess
 import sys
-import threading
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from vmlib import OVMF_CODE, OVMF_VARS, Monitor, Serial, find_first, start_qemu, stop_qemu  # noqa: E402
+
 LIVE_USER, LIVE_PASS = "user", "live"  # live-config defaults
-KMSG = re.compile(r"^\s*\[\s*\d+\.\d+\] ")  # a kernel log line on the serial console
-
-
-class Serial:
-    def __init__(self, path, logfile):
-        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        for _ in range(100):
-            try:
-                self.sock.connect(path)
-                break
-            except OSError:
-                time.sleep(0.1)
-        else:
-            raise RuntimeError("cannot connect to serial socket")
-        self.buf = ""
-        self.lock = threading.Lock()
-        self.log = open(logfile, "w", encoding="utf-8", errors="replace")
-        threading.Thread(target=self._reader, daemon=True).start()
-
-    def _reader(self):
-        while True:
-            try:
-                data = self.sock.recv(4096)
-            except OSError:
-                return
-            if not data:
-                return
-            text = data.decode("utf-8", errors="replace")
-            self.log.write(text)
-            self.log.flush()
-            with self.lock:
-                self.buf += text
-
-    def send(self, text):
-        self.sock.sendall(text.encode())
-
-    def wait_for(self, pattern, timeout, start=0, flags=0):
-        rx = re.compile(pattern, flags)
-        deadline = time.time() + timeout
-        while time.time() < deadline:
-            with self.lock:
-                m = rx.search(self.buf, start)
-            if m:
-                return m
-            time.sleep(0.5)
-        return None
-
-    def mark(self):
-        with self.lock:
-            return len(self.buf)
-
-    def run(self, cmd, timeout=120):
-        """Run a shell command on the logged-in serial console; return (rc, output)."""
-        tag = f"T{int(time.time() * 1000)}"
-        pos = self.mark()
-        self.send(f"echo {tag}-BEGIN; {cmd}; echo {tag}-END rc=$?\n")
-        m = self.wait_for(rf"{tag}-BEGIN\r?\n(.*?){tag}-END rc=(\d+)", timeout, pos, re.S)
-        if not m:
-            return None, ""
-        # The kernel also logs to this console (console=ttyS0). Drop its lines, e.g.
-        # "[   19.53] Lockdown: ...", so they are never mistaken for command output.
-        lines = [ln for ln in m.group(1).replace("\r", "").split("\n") if not KMSG.match(ln)]
-        return int(m.group(2)), "\n".join(lines).strip()
-
-
-class Monitor:
-    def __init__(self, path):
-        self.path = path
-
-    def cmd(self, line):
-        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        s.connect(self.path)
-        s.recv(4096)
-        s.sendall((line + "\n").encode())
-        time.sleep(0.3)
-        s.close()
-
-
-def find_first(paths):
-    for p in paths:
-        if os.path.exists(p):
-            return p
-    return None
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("iso")
     ap.add_argument("outdir")
-    ap.add_argument("--ovmf-code", default=find_first([
-        "/usr/share/OVMF/OVMF_CODE_4M.secboot.fd", "/usr/share/OVMF/OVMF_CODE.secboot.fd"]))
-    ap.add_argument("--ovmf-vars", default=find_first([
-        "/usr/share/OVMF/OVMF_VARS_4M.ms.fd", "/usr/share/OVMF/OVMF_VARS.ms.fd"]))
+    ap.add_argument("--ovmf-code", default=find_first(OVMF_CODE))
+    ap.add_argument("--ovmf-vars", default=find_first(OVMF_VARS))
     ap.add_argument("--memory", default="6144")
     ap.add_argument("--tcg", action="store_true",
                     help="software emulation (no KVM); much slower, timeouts scaled x4")
@@ -133,27 +47,10 @@ def main():
     if not (args.ovmf_code and args.ovmf_vars):
         print("E: Secure Boot OVMF firmware not found", file=sys.stderr)
         return 2
-    vars_copy = os.path.join(args.outdir, "OVMF_VARS.fd")
-    shutil.copyfile(args.ovmf_vars, vars_copy)
-    serial_sock = os.path.join(args.outdir, "serial.sock")
-    mon_sock = os.path.join(args.outdir, "monitor.sock")
-    for p in (serial_sock, mon_sock):
-        if os.path.exists(p):
-            os.unlink(p)
-
     slow = 4 if args.tcg else 1
-    accel = ["-accel", "tcg,thread=multi", "-cpu", "max"] if args.tcg else ["-enable-kvm", "-cpu", "host"]
-    qemu = subprocess.Popen([
-        "qemu-system-x86_64", *accel, "-smp", "4", "-m", args.memory,
-        "-machine", "q35,smm=on", "-global", "driver=cfi.pflash01,property=secure,value=on",
-        "-drive", f"if=pflash,format=raw,unit=0,readonly=on,file={args.ovmf_code}",
-        "-drive", f"if=pflash,format=raw,unit=1,file={vars_copy}",
-        "-drive", f"file={args.iso},media=cdrom,readonly=on",
-        "-vga", "virtio", "-display", "none",
-        "-serial", f"unix:{serial_sock},server,nowait",
-        "-monitor", f"unix:{mon_sock},server,nowait",
-        "-nic", "user,model=virtio-net-pci",
-    ])
+    qemu, serial_sock, mon_sock = start_qemu(
+        args.outdir, ovmf_code=args.ovmf_code, ovmf_vars=args.ovmf_vars, memory=args.memory, tcg=args.tcg,
+        drives=["-drive", f"file={args.iso},media=cdrom,readonly=on"])
     results = {"checks": {}, "info": {}}
 
     def check(name, ok, detail=""):
@@ -326,11 +223,7 @@ def main():
     except Exception as e:  # noqa: BLE001 - report and fail
         check("test harness", False, repr(e))
     finally:
-        qemu.terminate()
-        try:
-            qemu.wait(20)
-        except subprocess.TimeoutExpired:
-            qemu.kill()
+        stop_qemu(qemu)
 
     ok = all(c["ok"] for c in results["checks"].values())
     results["result"] = "pass" if ok else "fail"

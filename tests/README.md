@@ -57,36 +57,26 @@ throwaway key (see [docs/apt-repository.md](../docs/apt-repository.md)).
 | `build` (×2) | The ISO builds from the pinned Debian snapshot. The build fails if any Xorg component is installed (hook `9000-linbox-assert-no-xorg`). |
 | `reproducibility` | Two independent builds of the same commit produce identical package manifests. |
 | `boot-test` | [`vm/boot-test.py`](vm/boot-test.py) boots the ISO in QEMU/OVMF **with Secure Boot enforced**. It checks that the live user can log in over serial, that `linbox-desktop` is installed, that the OS identifies as Linbox OS, that `linbox version` reports this build, and that `linbox doctor` agrees with the system (failed units, memory, Secure Boot) and reaches `apt.linbox.in`. It also checks that `apt update` is clean and has no Linbox package to downgrade, that zram swap is active with the configured size and zstd, that `fstrim.timer` is enabled, that the Plasma wallpaper, login and GRUB backgrounds come from the Linbox theme and `/etc/issue` is Linbox's, that SDDM's default theme, the About page logo and Konsole's default profile are Linbox's, that the installer is Linbox's Calamares config with the boot loader packages in the medium's package pool, that no Xorg packages or processes exist, and that SDDM autologin starts a Plasma **Wayland** session (`kwin_wayland`). It saves the serial log and a screenshot. |
+| `install-test` | [`vm/install-test.py`](vm/install-test.py) installs the ISO to a blank 20 GB disk with Calamares and boots the installed system, in QEMU/OVMF **with Secure Boot enforced**. The installer is started from the live session's **Install Linbox OS** entry and driven with the keyboard (QEMU `sendkey`), with the shipped configuration plus two test presets ("Erase disk" pre-selected; the user's names fixed); the host name and password are typed. The network is unplugged during the install, so it runs offline. A serial getty is enabled on the target before the installer's own restart, so the test can log in. On the installed system it checks Secure Boot through `\EFI\debian\shimx64.efi`, the "Linbox OS GNU/Linux" boot menu, the OS identity, sudo, that no live, installer or Xorg packages remain, ext4 with `noatime` and no `discard`, zram-only swap, deb822 Debian sources with `non-free-firmware`, a clean `apt update` and simulated full upgrade, `linbox doctor` and failed units, the Linbox SDDM theme, and that logging in on the SDDM login screen starts a Plasma **Wayland** session. It saves a screenshot of every installer page, the login screen and the desktop, the Calamares log and the serial log. |
 
-## Manual (M1/M2 exit): install to disk with Calamares
+## Manual: real hardware, other hypervisors, encryption
 
-Calamares has no unattended mode, so this step is manual for now.
+The `install-test` CI job covers a default install in QEMU. Check these by hand
+before a release, and record the results in the PR:
 
-1. Create a VM (UEFI, Secure Boot on, 4+ GB RAM, 30 GB disk). Use
-   virt-manager with an `OVMF_CODE*.secboot.fd` firmware, Hyper-V Gen 2 with the
-   "Microsoft UEFI Certificate Authority" template, or VirtualBox 7 with EFI and
-   Secure Boot. **Disconnect the VM's network**: the installer must work
-   offline (its boot loader packages come from the ISO).
-2. Boot the ISO and open **Install Linbox OS** from the desktop. Check that
-   the installer shows Linbox OS branding and that the swap choices are "No
-   swap" and "Swap to file". Use the default erase-disk partitioning.
-3. Reboot (Secure Boot still on). The login screen should show the Linbox
-   logo on the Linbox background, and after login, System Settings > About
-   this System the Linbox logo. Reconnect the network, log in and run these
-   commands. Record the results in the PR:
+1. Install in another UEFI + Secure Boot VM (Hyper-V Gen 2 with the
+   "Microsoft UEFI Certificate Authority" template, or VirtualBox 7 with EFI
+   and Secure Boot) or on a test laptop, offline, with the default
+   erase-disk partitioning. The commands from `install-test.py` apply, for example:
    ```sh
-   cat /etc/os-release | grep -E '^(ID|PRETTY_NAME)='             # expect: linbox, Linbox OS
-   dpkg -l linbox-desktop linbox-base | grep ^ii                  # Linbox packages reached the target
-   dpkg -l | grep -E '^ii +(xserver-xorg|live-boot|calamares|linbox-installer-config) ' # expect: none
-   loginctl show-session "$XDG_SESSION_ID" -p Type                # expect: Type=wayland
    mokutil --sb-state                                             # expect: SecureBoot enabled
    sudo efibootmgr -v | grep -i debian                            # boot entry: \EFI\debian\shimx64.efi
    grep -m1 ^menuentry /boot/grub/grub.cfg                        # expect: 'Linbox OS GNU/Linux'
-   readlink -e /usr/share/sddm/themes/debian-theme               # expect: /usr/share/sddm/themes/linbox
-   cat /etc/apt/sources.list.d/debian.sources                     # trixie, updates, security; non-free-firmware
-   swapon --show                                                  # expect: /dev/zram0 only
-   sudo apt update && sudo apt full-upgrade                       # clean, no errors
+   loginctl show-session "$XDG_SESSION_ID" -p Type                # expect: Type=wayland
    linbox doctor                                                  # no failures
    ```
-4. Optional: repeat with **Encrypt system** ticked (LUKS); GRUB asks for the
+2. Look at what screenshots don't check: the login screen shows the whole
+   "Linbox OS" logo once its controls fade, and System Settings > About this
+   System shows the Linbox logo.
+3. Repeat with **Encrypt system** ticked (LUKS); GRUB asks for the
    passphrase before the menu.

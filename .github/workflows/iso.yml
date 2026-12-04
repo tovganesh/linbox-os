@@ -1,7 +1,8 @@
 name: ISO
 
-# Milestone M1: build the Linbox OS live ISO twice (reproducibility), then boot it
-# in QEMU with UEFI Secure Boot and check the live session.
+# Build the Linbox OS live ISO twice (reproducibility, M1), boot it in QEMU with UEFI
+# Secure Boot and check the live session, and install it with Calamares and check the
+# installed system (M2 exit).
 
 on:
   pull_request:
@@ -32,7 +33,7 @@ jobs:
             xargs -0 grep -lE '^#!/bin/(ba)?sh' |
             tee /dev/stderr | xargs shellcheck -x
       - name: python syntax
-        run: python3 -m py_compile tests/vm/boot-test.py tools/dep-closure.py packages/linbox-system/lib/linbox/*.py packages/linbox-system/bin/linbox packages/linbox-system/tests/*.py tests/packages/check-calamares-config.py
+        run: python3 -m py_compile tests/vm/boot-test.py tests/vm/install-test.py tests/vm/vmlib.py tools/dep-closure.py packages/linbox-system/lib/linbox/*.py packages/linbox-system/bin/linbox packages/linbox-system/tests/*.py tests/packages/check-calamares-config.py
 
   build:
     needs: lint
@@ -111,4 +112,34 @@ jobs:
             boot-test/serial.log
             boot-test/results.json
             boot-test/screen.png
+          retention-days: 14
+
+  install-test:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Install QEMU and OVMF
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends qemu-system-x86 qemu-utils ovmf
+      - uses: actions/download-artifact@v4
+        with:
+          name: iso
+          path: iso
+      - name: Install test (Calamares, then boot the installed system with Secure Boot)
+        run: python3 tests/vm/install-test.py iso/*.iso install-test
+      - name: Upload install test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: install-test
+          path: |
+            install-test/serial.log
+            install-test/results.json
+            install-test/calamares-session.log
+            install-test/*.png
           retention-days: 14

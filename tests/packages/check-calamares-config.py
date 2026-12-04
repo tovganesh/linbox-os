@@ -92,6 +92,17 @@ for k, v in want.items():
         fail("partition.conf %s is %r, expected %r" % (k, part.get(k), v))
 ok("partitioning: ext4, swap none (default) or a swap file")
 
+# Calamares 3.3 reads mount options from mount.conf (the mount module passes them to
+# fstab); a mountOptions key in fstab.conf is ignored.
+if "mountOptions" in load("modules/fstab.conf"):
+    fail("fstab.conf has mountOptions, which Calamares 3.3 ignores: set them in mount.conf")
+opts = {o.get("filesystem"): o for o in load("modules/mount.conf").get("mountOptions", [])}
+if opts.get("default", {}).get("options") != ["defaults", "noatime"]:
+    fail("mount.conf default mount options are %r, expected defaults,noatime" % opts.get("default"))
+if any("discard" in o.get(k, []) for o in opts.values() for k in ("options", "ssdOptions", "hddOptions")):
+    fail("mount.conf adds discard: Debian's fstrim.timer trims instead")
+ok("mount options: defaults,noatime from mount.conf, no discard")
+
 removed = load("modules/packages.conf")["operations"][0]["remove"]
 for pkg in ("live-boot", "live-config", "calamares", "linbox-installer-config"):
     if pkg not in removed:
