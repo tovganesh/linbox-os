@@ -1,17 +1,17 @@
 Package: linbox-base
-Version: 0.2.0
+Version: 0.3.0
 Architecture: all
 Maintainer: Linbox OS Developers <os@linbox.in>
-Installed-Size: 20
+Installed-Size: 21
 Depends: base-files (>= 13), linbox-keyring, linbox-repository, linbox-system, systemd-zram-generator
 Homepage: https://github.com/tovganesh/linbox-os
 Priority: optional
 Section: admin
-Filename: pool/main/l/linbox-base/linbox-base_0.2.0_all.deb
-Size: 3296
-SHA256: edd0bf0db93cc4b7a17a815abd1283872999253a921ad5f33000945bfe51c152
-SHA1: ef8f1033226c555c0eb51da51757ae2454dc30ab
-MD5sum: 98454052f2470027e80df1a7fa9312a1
+Filename: pool/main/l/linbox-base/linbox-base_0.3.0_all.deb
+Size: 3792
+SHA256: 21a7c2ff938865944966fb7d9dcca34b6b20fa6c133995aa775211c900053223
+SHA1: 570f526dfcb0e75df84151c010b4ccf6ecb8706c
+MD5sum: ae9984d30607610bb65c5dcd32326b14
 Description: Linbox OS base system
  Makes a Debian 13 system a Linbox OS system. It is shared by every Linbox
  OS edition and pulls in the Linbox archive keyring, the Linbox APT source
@@ -27,21 +27,48 @@ Description: Linbox OS base system
  compressed with zstd. The setting is a drop-in in
  /usr/lib/systemd/zram-generator.conf.d/ and can be overridden in /etc.
 
-Package: linbox-desktop
+Package: linbox-branding
 Version: 0.1.0
 Architecture: all
 Maintainer: Linbox OS Developers <os@linbox.in>
+Installed-Size: 514
+Depends: desktop-base
+Homepage: https://github.com/tovganesh/linbox-os
+Priority: optional
+Section: misc
+Filename: pool/main/l/linbox-branding/linbox-branding_0.1.0_all.deb
+Size: 469732
+SHA256: 2b9c1134aa921c85000e3d020a0ecca980288b6529a8b790905c9c2ef43696cb
+SHA1: 30ec7894b7edb5607b5545ba9d64d60232380968
+MD5sum: 5ca950061b75c0392d46313819aa63c5
+Description: Linbox OS artwork and console branding
+ The Linbox OS look, shared by every Linbox OS edition:
+ .
+  * a desktop-base theme (wallpaper, lock screen, login screen and GRUB
+    backgrounds), selected through desktop-base's desktop-theme
+    alternative, so removing this package returns to Debian's theme
+  * the linbox icon
+  * the text console login banner (/etc/issue), which shows the OS name
+    from os-release; Debian's file is kept and restored on removal
+ .
+ This is first-pass artwork; the files can be replaced without changing
+ anything else.
+
+Package: linbox-desktop
+Version: 0.2.0
+Architecture: all
+Maintainer: Linbox OS Developers <os@linbox.in>
 Installed-Size: 8
-Depends: linbox-base, linbox-system, kde-plasma-desktop, plasma-workspace, kwin-wayland, xwayland, dolphin, xserver-xephyr, sddm
+Depends: linbox-base, linbox-branding, linbox-system, kde-plasma-desktop, plasma-workspace, kwin-wayland, xwayland, dolphin, xserver-xephyr, sddm
 Recommends: konsole, firefox-esr
 Homepage: https://github.com/tovganesh/linbox-os
 Priority: optional
 Section: metapackages
-Filename: pool/main/l/linbox-desktop/linbox-desktop_0.1.0_all.deb
-Size: 1912
-SHA256: 51440c4ee28d5b07a33baeb9522f9fec664a60416fc15c5a0fdfaa4f9c8b3b39
-SHA1: f33e7b1dd0b9d4f99cdc6eb825e2ef771a63e7bc
-MD5sum: 4cb84d31566d486b2eefeed899b0c73b
+Filename: pool/main/l/linbox-desktop/linbox-desktop_0.2.0_all.deb
+Size: 1996
+SHA256: 7c3c09627494acbeb4cd91bf524a4d591fb73db8ab8caeff7438b03db485355a
+SHA1: 8ee40f5852c0b919e20758295d59d1d800d9625f
+MD5sum: 59af08ecc1399c1e97f40bc57fb9dbb8
 Description: Linbox OS default edition: KDE Plasma 6 on Wayland
  Installing this package gives a Debian 13 system the Linbox OS default
  desktop: the Linbox base system and a curated KDE Plasma 6 session that
