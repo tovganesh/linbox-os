@@ -77,7 +77,7 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y -q "${base_debs[@]}" >/dev/nul
 id="$(osval /etc/os-release ID) $(osval /etc/os-release ID_LIKE) $(osval /etc/os-release VERSION_CODENAME)"
 [ "$id" = "linbox debian trixie" ] || fail "os-release says: $id"
 [ "$(osval /usr/lib/os-release.debian ID)" = debian ] || fail "Debian's os-release was not kept"
-dpkg-divert --list /usr/lib/os-release | grep -q 'by linbox-base' || fail "no diversion"
+grep -q "by linbox-base" <<<"$(dpkg-divert --list /usr/lib/os-release)" || fail "no diversion"
 [ "$(readlink /etc/os-release)" = ../usr/lib/os-release ] || fail "/etc/os-release symlink changed"
 pass "OS identity: $(osval /etc/os-release PRETTY_NAME), Debian's file diverted"
 
@@ -121,10 +121,12 @@ done
 # grub_background.sh names the GRUB background through its own alternative.
 [ -e "$(sh -c '. "$1"; echo "$WALLPAPER"' sh "$theme/grub/grub_background.sh")" ] ||
 	fail "grub_background.sh names a missing file"
-[ "$(readlink /etc/issue)" = issue.linbox ] && [ "$(readlink /etc/issue.net)" = issue.net.linbox ] ||
-	fail "/etc/issue is not displaced"
+[ "$(readlink /etc/issue)" = issue.linbox ] || fail "/etc/issue is not displaced"
+[ "$(readlink /etc/issue.net)" = issue.net.linbox ] || fail "/etc/issue.net is not displaced"
 grep -q Linbox /etc/issue.net || fail "/etc/issue.net does not name Linbox"
-[ -e /etc/issue.linbox-orig ] && [ -e /etc/issue.net.linbox-orig ] || fail "Debian's issue files were not kept"
+for f in issue issue.net; do
+	[ -e "/etc/$f.linbox-orig" ] || fail "Debian's /etc/$f was not kept"
+done
 pass "branding: $n desktop-base images resolve into the Linbox theme; /etc/issue is Linbox's"
 
 # zram: run the generator in its test mode against the installed config, with a fake
@@ -211,7 +213,8 @@ pass "remove restores Debian's os-release byte for byte; purge cleans up"
 
 apt-get remove -y -q linbox-branding >/dev/null
 [ "$(cat /etc/issue /etc/issue.net | sha256sum)" = "$sha_issue" ] || fail "Debian's issue files not restored"
-[ ! -L /etc/issue ] && [ ! -e /etc/issue.linbox-orig ] || fail "issue displacement left behind"
+[ ! -L /etc/issue ] || fail "/etc/issue is still a link"
+[ ! -e /etc/issue.linbox-orig ] || fail "issue diversion left behind"
 case $(readlink -f /usr/share/desktop-base/active-theme) in
 	/usr/share/desktop-base/linbox-theme | "") fail "desktop-theme did not fall back to Debian's theme" ;;
 esac
