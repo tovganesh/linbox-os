@@ -55,20 +55,20 @@ Description: Linbox OS artwork and console branding
  anything else.
 
 Package: linbox-desktop
-Version: 0.2.0
+Version: 0.3.0
 Architecture: all
 Maintainer: Linbox OS Developers <os@linbox.in>
 Installed-Size: 8
-Depends: linbox-base, linbox-branding, linbox-system, kde-plasma-desktop, plasma-workspace, kwin-wayland, xwayland, dolphin, xserver-xephyr, sddm
+Depends: xserver-xephyr, linbox-base, linbox-branding, linbox-desktop-settings, linbox-system, kde-plasma-desktop, plasma-workspace, kwin-wayland, xwayland, dolphin, sddm
 Recommends: konsole, firefox-esr
 Homepage: https://github.com/tovganesh/linbox-os
 Priority: optional
 Section: metapackages
-Filename: pool/main/l/linbox-desktop/linbox-desktop_0.2.0_all.deb
-Size: 1996
-SHA256: 7c3c09627494acbeb4cd91bf524a4d591fb73db8ab8caeff7438b03db485355a
-SHA1: 8ee40f5852c0b919e20758295d59d1d800d9625f
-MD5sum: 59af08ecc1399c1e97f40bc57fb9dbb8
+Filename: pool/main/l/linbox-desktop/linbox-desktop_0.3.0_all.deb
+Size: 2168
+SHA256: 357d14c6ab244841323500015e8149a56d72142952671e68bb0dd4cd94e17c37
+SHA1: 6c8420e07906a2482dc518bb2166c9c74b8c8ea7
+MD5sum: d65ccb70698561a7c0d40ced3dd40273
 Description: Linbox OS default edition: KDE Plasma 6 on Wayland
  Installing this package gives a Debian 13 system the Linbox OS default
  desktop: the Linbox base system and a curated KDE Plasma 6 session that
@@ -76,12 +76,44 @@ Description: Linbox OS default edition: KDE Plasma 6 on Wayland
  .
  SDDM is the display manager. Debian's sddm package requires an X server;
  xserver-xephyr, a small nested server that is never started, satisfies
- that (it is listed before sddm so that apt picks it instead of Xorg).
+ that (it is listed first, before anything that pulls in sddm, so that apt
+ picks it instead of Xorg).
  The Linbox OS image installs no Xorg server or X11 session.
  .
  The terminal (Konsole) and web browser (Firefox ESR) are recommended
  rather than required, so they can be removed without removing this
  package. The file manager (Dolphin) is part of Plasma itself.
+
+Package: linbox-desktop-settings
+Version: 0.1.0
+Architecture: all
+Maintainer: Linbox OS Developers <os@linbox.in>
+Installed-Size: 33
+Depends: xserver-xephyr, desktop-base, linbox-branding, sddm-theme-debian-breeze
+Homepage: https://github.com/tovganesh/linbox-os
+Priority: optional
+Section: kde
+Filename: pool/main/l/linbox-desktop-settings/linbox-desktop-settings_0.1.0_all.deb
+Size: 4832
+SHA256: 16aa4f07b13c503d1acbaa4e4844a50a6dd3053caf7aefefcc6d578b5ba52aad
+SHA1: d211a25e8f0c49911ea5e66ca9a2516df3aec53c
+MD5sum: d0cfe61c14d6aca96e418403b0be39a5
+Description: Linbox OS defaults for the KDE Plasma desktop
+ System-wide Plasma defaults for Linbox OS (first pass):
+ .
+  * the Plasma About page shows the Linbox logo; desktop-base's
+    /etc/xdg/kcm-about-distrorc is kept and restored on removal
+  * a Linbox login screen theme for SDDM, built on Debian's Breeze
+    theme, with the Linbox logo, selected through the sddm-debian-theme
+    alternative so removing this package returns to Debian's theme
+  * a Linbox Konsole profile, set as Konsole's default
+ .
+ The login theme needs SDDM, and Debian's sddm package requires an X
+ server: xserver-xephyr is listed first so that apt picks it, not Xorg
+ (Linbox OS runs on Wayland only).
+ .
+ Settings in /etc/xdg are defaults only: a user's own settings in
+ $HOME always win, and this package never changes files in $HOME.
 
 Package: linbox-installer-config
 Version: 0.1.0
