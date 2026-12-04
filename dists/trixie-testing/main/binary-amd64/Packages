@@ -56,6 +56,32 @@ Description: Linbox OS default edition: KDE Plasma 6 on Wayland
  rather than required, so they can be removed without removing this
  package. The file manager (Dolphin) is part of Plasma itself.
 
+Package: linbox-installer-config
+Version: 0.1.0
+Architecture: all
+Maintainer: Linbox OS Developers <os@linbox.in>
+Installed-Size: 60
+Depends: calamares, cryptsetup, keyutils, rsync, pkexec, x11-xserver-utils, xdg-user-dirs
+Conflicts: calamares-settings-debian
+Homepage: https://github.com/tovganesh/linbox-os
+Priority: optional
+Section: admin
+Filename: pool/main/l/linbox-installer-config/linbox-installer-config_0.1.0_all.deb
+Size: 8872
+SHA256: ba15416d18caf88f25106d8fa7060e9e947ab202f58c1e1d4329f5856fc65ef7
+SHA1: fc065389056701dbc2857f418d9421a1f31cccb5
+MD5sum: 8ea2254cadf1b9e965d9f59ed20dc6e8
+Description: Linbox OS installer settings for Calamares (live media only)
+ Configures the Calamares installer on the Linbox OS live image: the
+ installation steps, partitioning defaults (ext4, no swap partition), APT
+ sources for the installed system, Linbox OS branding and the "Install
+ Linbox OS" launcher. It replaces calamares-settings-debian.
+ .
+ GRUB is installed to /EFI/debian, the directory that Debian's signed GRUB
+ expects, so installed systems boot with Secure Boot enabled.
+ .
+ The installer removes this package from the installed system.
+
 Package: linbox-keyring
 Version: 0.1.0
 Architecture: all
