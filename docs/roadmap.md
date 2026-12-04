@@ -40,7 +40,10 @@ IDs (D1…) and risk IDs (R1…) refer to [architecture.md](architecture.md).
   `linbox-installer-config` (Calamares: GRUB kept in `/EFI/debian`, deb822
   Debian sources with `non-free-firmware`, ext4 without a swap partition,
   first-pass branding, boot loader packages in a pool on the ISO for offline
-  installs). Debian already enables the weekly `fstrim.timer`.
+  installs), and `linbox-branding` (first pass: wallpaper, lock screen,
+  login and GRUB backgrounds, console banner; boot menu named "Linbox OS
+  GNU/Linux" while GRUB stays in `/EFI/debian`). Debian already enables the
+  weekly `fstrim.timer`.
 - `linbox-system` with `linbox version` and a read-only `linbox doctor`
   (repo health, disk, memory, failed units, network). Done.
 - A Linbox APT repo (D5) with the `trixie-testing` channel: reprepro in CI,

@@ -1,0 +1,12 @@
+#!/bin/sh
+# GRUB reads the menu name (etc/default/grub.d/grub-linbox.cfg) when grub.cfg is
+# generated: refresh an installed GRUB. The EFI directory is not touched.
+set -e
+
+if [ "$1" = configure ] && command -v update-grub >/dev/null && [ -e /boot/grub/grub.cfg ]; then
+	update-grub || echo "W: update-grub failed; run it to rename the boot menu entries" >&2
+fi
+
+#DEBHELPER#
+
+exit 0

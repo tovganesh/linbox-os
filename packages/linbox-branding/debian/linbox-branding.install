@@ -1,0 +1,7 @@
+build/theme/wallpaper usr/share/desktop-base/linbox-theme/
+build/theme/lockscreen usr/share/desktop-base/linbox-theme/
+build/theme/login usr/share/desktop-base/linbox-theme/
+build/theme/grub usr/share/desktop-base/linbox-theme/
+build/theme/icon/linbox.svg usr/share/icons/hicolor/scalable/apps/
+files/issue.linbox etc/
+files/issue.net.linbox etc/

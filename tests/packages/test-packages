@@ -9,10 +9,13 @@
 #   1b. versions already on apt.linbox.in are rebuilt byte for byte
 #   2. lintian reports no errors or warnings
 #   3. linbox-base installs with its dependencies: the OS identifies as Linbox OS (D7),
-#      Debian's os-release is kept, GRUB keeps its /EFI/debian directory, and zram is
-#      sized as documented (half the RAM, at most 8 GiB, zstd; /etc overrides win)
+#      Debian's os-release is kept, GRUB keeps its /EFI/debian directory but its menu says
+#      Linbox OS, and zram is sized as documented (half the RAM, at most 8 GiB, zstd;
+#      /etc overrides win). linbox-branding selects the Linbox desktop-base theme and
+#      displaces /etc/issue
 #   4. `linbox version` and `linbox doctor` report this system accurately
-#   5. reinstalling keeps the diversion; removing restores Debian's os-release exactly
+#   5. reinstalling keeps the diversion; removing restores Debian's os-release, issue
+#      files and theme exactly
 #   6. linbox-desktop resolves (simulated, not installed) to Plasma on Wayland: SDDM with
 #      Xephyr and no Xorg server or kwin-x11 from its dependencies; the image's package
 #      lists resolve with no other X server or terminal; Konsole and Firefox can be left out
@@ -66,6 +69,7 @@ pass "lintian clean"
 
 echo "==> 3. Install linbox-base"
 sha_debian=$(sha256sum /usr/lib/os-release | cut -d' ' -f1)
+sha_issue=$(cat /etc/issue /etc/issue.net | sha256sum)
 # Everything but the desktop meta-package (step 6 resolves it without installing Plasma)
 # and the live-only installer config (step 7 checks it unpacked).
 mapfile -t base_debs < <(find "$T/debs" -name 'linbox-*.deb' ! -name 'linbox-desktop_*' 	! -name 'linbox-installer-config_*' | sort)
@@ -73,22 +77,57 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y -q "${base_debs[@]}" >/dev/nul
 id="$(osval /etc/os-release ID) $(osval /etc/os-release ID_LIKE) $(osval /etc/os-release VERSION_CODENAME)"
 [ "$id" = "linbox debian trixie" ] || fail "os-release says: $id"
 [ "$(osval /usr/lib/os-release.debian ID)" = debian ] || fail "Debian's os-release was not kept"
-dpkg-divert --list /usr/lib/os-release | grep -q 'by linbox-base' || fail "no diversion"
+grep -q "by linbox-base" <<<"$(dpkg-divert --list /usr/lib/os-release)" || fail "no diversion"
 [ "$(readlink /etc/os-release)" = ../usr/lib/os-release ] || fail "/etc/os-release symlink changed"
 pass "OS identity: $(osval /etc/os-release PRETTY_NAME), Debian's file diverted"
 
-# GRUB's config as grub-mkconfig and grub-install see it: the default file, then grub.d.
-dist=$(
-	# shellcheck disable=SC1091
-	. /usr/share/grub/default/grub
-	for f in /etc/default/grub.d/*.cfg; do
-		# shellcheck disable=SC1090
-		. "$f"
-	done
-	echo "$GRUB_DISTRIBUTOR"
-)
-[ "$dist" = "Debian GNU/Linux" ] || fail "GRUB_DISTRIBUTOR is '$dist': GRUB would leave /EFI/debian"
-pass "GRUB_DISTRIBUTOR is Debian's own value (EFI directory /EFI/debian)"
+# GRUB's config as grub-install and grub-mkconfig read it: the default file, then grub.d.
+# Only grub-mkconfig sets grub_mkconfig_dir first (checked below, in case GRUB changes).
+grub_dist() { # [grub_mkconfig_dir]
+	(
+		# shellcheck disable=SC2034 # read by grub-linbox.cfg
+		[ $# -eq 0 ] || grub_mkconfig_dir=$1
+		# shellcheck disable=SC1091
+		. /usr/share/grub/default/grub
+		for f in /etc/default/grub.d/*.cfg; do
+			# shellcheck disable=SC1090
+			. "$f"
+		done
+		echo "$GRUB_DISTRIBUTOR"
+	)
+}
+[ "$(grub_dist)" = "Debian GNU/Linux" ] ||
+	fail "grub-install sees GRUB_DISTRIBUTOR '$(grub_dist)': GRUB would leave /EFI/debian"
+! grep -q grub_mkconfig_dir /usr/sbin/grub-install || fail "grub-install now sets grub_mkconfig_dir"
+awk '/^grub_mkconfig_dir=/ {d = NR} /default\/grub ;/ && !s {s = NR} END {exit !(d && s && d < s)}' \
+	/usr/sbin/grub-mkconfig || fail "grub-mkconfig no longer sets grub_mkconfig_dir before reading the config"
+[ "$(grub_dist /etc/grub.d)" = "Linbox OS" ] ||
+	fail "grub-mkconfig sees GRUB_DISTRIBUTOR '$(grub_dist /etc/grub.d)'"
+pass "GRUB installs to /EFI/debian (Debian's signed GRUB) and its menu says Linbox OS GNU/Linux"
+
+# Branding: desktop-base's theme alternative, and everything that follows it.
+theme=/usr/share/desktop-base/linbox-theme
+[ "$(update-alternatives --query desktop-theme | sed -n 's/^Value: //p')" = "$theme" ] ||
+	fail "desktop-theme is not the Linbox theme"
+n=0
+for alt in desktop-background desktop-background.xml desktop-grub desktop-lockscreen.xml \
+	desktop-login-background desktop-plasma5-wallpaper; do
+	link=$(update-alternatives --query "$alt" | sed -n 's/^Link: //p')
+	target=$(readlink -f "$link")
+	case $target in "$theme"/*) ;; *) fail "$alt resolves to '$target', not the Linbox theme" ;; esac
+	[ -e "$target" ] || fail "$alt: $target does not exist"
+	n=$((n + 1))
+done
+# grub_background.sh names the GRUB background through its own alternative.
+[ -e "$(sh -c '. "$1"; echo "$WALLPAPER"' sh "$theme/grub/grub_background.sh")" ] ||
+	fail "grub_background.sh names a missing file"
+[ "$(readlink /etc/issue)" = issue.linbox ] || fail "/etc/issue is not displaced"
+[ "$(readlink /etc/issue.net)" = issue.net.linbox ] || fail "/etc/issue.net is not displaced"
+grep -q Linbox /etc/issue.net || fail "/etc/issue.net does not name Linbox"
+for f in issue issue.net; do
+	[ -e "/etc/$f.linbox-orig" ] || fail "Debian's /etc/$f was not kept"
+done
+pass "branding: $n desktop-base images resolve into the Linbox theme; /etc/issue is Linbox's"
 
 # zram: run the generator in its test mode against the installed config, with a fake
 # /proc/meminfo, and read the device size it would create. Prints e.g. "3906MB".
@@ -171,6 +210,18 @@ apt-get purge -y -q linbox-base >/dev/null
 [ ! -e /etc/default/grub.d/grub-linbox.cfg ] || fail "purge left the GRUB snippet"
 [ ! -e /usr/lib/systemd/zram-generator.conf.d/50-linbox.conf ] || fail "remove left the zram drop-in"
 pass "remove restores Debian's os-release byte for byte; purge cleans up"
+
+apt-get remove -y -q linbox-branding >/dev/null
+[ "$(cat /etc/issue /etc/issue.net | sha256sum)" = "$sha_issue" ] || fail "Debian's issue files not restored"
+[ ! -L /etc/issue ] || fail "/etc/issue is still a link"
+[ ! -e /etc/issue.linbox-orig ] || fail "issue diversion left behind"
+case $(readlink -f /usr/share/desktop-base/active-theme) in
+	/usr/share/desktop-base/linbox-theme | "") fail "desktop-theme did not fall back to Debian's theme" ;;
+esac
+dpkg --verify base-files || fail "base-files files differ from the package"
+apt-get purge -y -q linbox-branding >/dev/null
+[ ! -e /etc/issue.linbox ] || fail "purge left /etc/issue.linbox"
+pass "removing linbox-branding restores Debian's issue files and theme"
 
 echo "==> 6. linbox-desktop dependencies (simulated)"
 apt-get update -q >/dev/null

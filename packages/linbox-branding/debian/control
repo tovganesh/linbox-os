@@ -1,0 +1,28 @@
+Source: linbox-branding
+Section: misc
+Priority: optional
+Maintainer: Linbox OS Developers <os@linbox.in>
+Build-Depends: debhelper-compat (= 13),
+               config-package-dev (>= 5.0),
+               librsvg2-bin,
+               python3:any
+Standards-Version: 4.7.2
+Homepage: https://github.com/tovganesh/linbox-os
+Rules-Requires-Root: no
+
+Package: linbox-branding
+Architecture: all
+Depends: desktop-base,
+         ${misc:Depends}
+Description: Linbox OS artwork and console branding
+ The Linbox OS look, shared by every Linbox OS edition:
+ .
+  * a desktop-base theme (wallpaper, lock screen, login screen and GRUB
+    backgrounds), selected through desktop-base's desktop-theme
+    alternative, so removing this package returns to Debian's theme
+  * the linbox icon
+  * the text console login banner (/etc/issue), which shows the OS name
+    from os-release; Debian's file is kept and restored on removal
+ .
+ This is first-pass artwork; the files can be replaced without changing
+ anything else.

@@ -10,6 +10,7 @@ Rules-Requires-Root: no
 Package: linbox-desktop
 Architecture: all
 Depends: linbox-base,
+         linbox-branding,
          linbox-system,
          kde-plasma-desktop,
          plasma-workspace,

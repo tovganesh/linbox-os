@@ -1,0 +1,15 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@ --with config-package
+
+# Generate the theme (SVG), and render the GRUB backgrounds to PNG: GRUB cannot read SVG.
+override_dh_auto_build:
+	python3 art/make-art.py build/theme
+	for r in 16x9 4x3; do \
+		rsvg-convert -o build/theme/grub/grub-$$r.png build/theme/grub/grub-$$r.svg && \
+		rm build/theme/grub/grub-$$r.svg || exit 1; \
+	done
+
+override_dh_auto_clean:
+	rm -rf build
