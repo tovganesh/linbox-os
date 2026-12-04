@@ -9,15 +9,16 @@ Rules-Requires-Root: no
 
 Package: linbox-desktop
 Architecture: all
-Depends: linbox-base,
+Depends: xserver-xephyr,
+         linbox-base,
          linbox-branding,
+         linbox-desktop-settings,
          linbox-system,
          kde-plasma-desktop,
          plasma-workspace,
          kwin-wayland,
          xwayland,
          dolphin,
-         xserver-xephyr,
          sddm,
          ${misc:Depends}
 Recommends: konsole,
@@ -29,7 +30,8 @@ Description: Linbox OS default edition: KDE Plasma 6 on Wayland
  .
  SDDM is the display manager. Debian's sddm package requires an X server;
  xserver-xephyr, a small nested server that is never started, satisfies
- that (it is listed before sddm so that apt picks it instead of Xorg).
+ that (it is listed first, before anything that pulls in sddm, so that apt
+ picks it instead of Xorg).
  The Linbox OS image installs no Xorg server or X11 session.
  .
  The terminal (Konsole) and web browser (Firefox ESR) are recommended

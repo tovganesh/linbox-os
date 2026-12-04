@@ -1,0 +1,5 @@
+# Plasma's About page (Settings > About this System). The OS name, version and
+# website come from os-release; only the logo is set here (an icon name, from
+# linbox-branding). Debian's file is kept as /etc/xdg/kcm-about-distrorc.linbox-orig.
+[General]
+LogoPath=linbox
