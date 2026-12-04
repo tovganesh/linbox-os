@@ -1,0 +1,13 @@
+[SddmGreeterTheme]
+Name=Linbox OS
+Description=Linbox OS login screen, built on Debian's Breeze theme
+Author=Linbox OS Developers
+License=Apache-2.0
+Type=sddm-theme
+Version=0.1
+Website=https://github.com/tovganesh/linbox-os
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=linbox
+Theme-API=2.0
+QtVersion=6

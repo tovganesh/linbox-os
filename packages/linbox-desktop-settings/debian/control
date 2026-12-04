@@ -1,0 +1,33 @@
+Source: linbox-desktop-settings
+Section: kde
+Priority: optional
+Maintainer: Linbox OS Developers <os@linbox.in>
+Build-Depends: debhelper-compat (= 13),
+               config-package-dev (>= 5.0)
+Standards-Version: 4.7.2
+Homepage: https://github.com/tovganesh/linbox-os
+Rules-Requires-Root: no
+
+Package: linbox-desktop-settings
+Architecture: all
+Depends: xserver-xephyr,
+         desktop-base,
+         linbox-branding,
+         sddm-theme-debian-breeze,
+         ${misc:Depends}
+Description: Linbox OS defaults for the KDE Plasma desktop
+ System-wide Plasma defaults for Linbox OS (first pass):
+ .
+  * the Plasma About page shows the Linbox logo; desktop-base's
+    /etc/xdg/kcm-about-distrorc is kept and restored on removal
+  * a Linbox login screen theme for SDDM, built on Debian's Breeze
+    theme, with the Linbox logo, selected through the sddm-debian-theme
+    alternative so removing this package returns to Debian's theme
+  * a Linbox Konsole profile, set as Konsole's default
+ .
+ The login theme needs SDDM, and Debian's sddm package requires an X
+ server: xserver-xephyr is listed first so that apt picks it, not Xorg
+ (Linbox OS runs on Wayland only).
+ .
+ Settings in /etc/xdg are defaults only: a user's own settings in
+ $HOME always win, and this package never changes files in $HOME.

@@ -42,7 +42,9 @@ IDs (D1…) and risk IDs (R1…) refer to [architecture.md](architecture.md).
   first-pass branding, boot loader packages in a pool on the ISO for offline
   installs), and `linbox-branding` (first pass: wallpaper, lock screen,
   login and GRUB backgrounds, console banner; boot menu named "Linbox OS
-  GNU/Linux" while GRUB stays in `/EFI/debian`). Debian already enables the
+  GNU/Linux" while GRUB stays in `/EFI/debian`), and
+  `linbox-desktop-settings` (first pass: Linbox logo on the About page and
+  the SDDM login screen, default Konsole profile). Debian already enables the
   weekly `fstrim.timer`.
 - `linbox-system` with `linbox version` and a read-only `linbox doctor`
   (repo health, disk, memory, failed units, network). Done.

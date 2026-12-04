@@ -1,0 +1,13 @@
+#!/bin/sh
+# Select the Linbox login theme through the sddm-debian-theme alternative, which
+# SDDM uses by default (Current=debian-theme). Debian's own theme has priority 60;
+# removing this package falls back to it.
+set -e
+
+if [ "$1" = configure ]; then
+	update-alternatives --install /usr/share/sddm/themes/debian-theme sddm-debian-theme 		/usr/share/sddm/themes/linbox 70
+fi
+
+#DEBHELPER#
+
+exit 0

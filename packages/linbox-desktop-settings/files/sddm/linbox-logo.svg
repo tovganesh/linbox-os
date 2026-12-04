@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="128" viewBox="0 0 400 128">
+  <!-- Linbox OS wordmark for the login screen: the linbox mark and the name. -->
+  <rect x="8" y="8" width="112" height="112" rx="24" fill="#1e293b" stroke="#334155" stroke-width="2"/>
+  <path d="M44 32 V88 H88" fill="none" stroke="#60a5fa" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="144" y="86" font-family="Noto Sans, sans-serif" font-size="60" font-weight="600" fill="#ffffff">Linbox OS</text>
+</svg>

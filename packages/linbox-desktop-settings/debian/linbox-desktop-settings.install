@@ -1,0 +1,6 @@
+files/kcm-about-distrorc.linbox etc/xdg/
+files/konsolerc etc/xdg/
+files/konsole/Linbox.profile usr/share/konsole/
+files/sddm/metadata.desktop usr/share/sddm/themes/linbox/
+files/sddm/theme.conf usr/share/sddm/themes/linbox/
+files/sddm/linbox-logo.svg usr/share/sddm/themes/linbox/

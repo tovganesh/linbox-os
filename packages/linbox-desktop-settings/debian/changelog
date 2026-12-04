@@ -1,0 +1,7 @@
+linbox-desktop-settings (0.1.0) trixie-testing; urgency=medium
+
+  * Initial release (Milestone M2, first pass): the Linbox logo on the
+    Plasma About page, a Linbox SDDM login theme selected through the
+    sddm-debian-theme alternative, and a default Konsole profile.
+
+ -- Linbox OS Developers <os@linbox.in>  Fri, 04 Dec 2026 12:00:00 +0000

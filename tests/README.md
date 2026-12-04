@@ -26,6 +26,12 @@ container:
 - reinstalls, removes and purges the packages, and checks that Debian's
   `os-release`, `/etc/issue` and the desktop-base theme come back byte for
   byte
+- installs `linbox-desktop-settings` with Debian's SDDM theme and the part of
+  Plasma it needs (no Recommends), and checks that SDDM's default theme is
+  Linbox's, that SDDM's own greeter loads it without QML errors (its test mode
+  on Qt's offscreen platform), and that Plasma's config cascade (`kreadconfig6`)
+  gives the Linbox About logo and Konsole profile; removing it restores
+  Debian's About file and login theme
 - resolves `linbox-desktop` with apt (simulated, so Plasma is not
   downloaded): its dependencies bring Plasma on Wayland and SDDM with Xephyr
   but no Xorg server or `kwin-x11`; the image's package lists resolve with
@@ -50,7 +56,7 @@ throwaway key (see [docs/apt-repository.md](../docs/apt-repository.md)).
 | `lint` | Build scripts and hooks pass `shellcheck`; Python tools compile. |
 | `build` (×2) | The ISO builds from the pinned Debian snapshot. The build fails if any Xorg component is installed (hook `9000-linbox-assert-no-xorg`). |
 | `reproducibility` | Two independent builds of the same commit produce identical package manifests. |
-| `boot-test` | [`vm/boot-test.py`](vm/boot-test.py) boots the ISO in QEMU/OVMF **with Secure Boot enforced**. It checks that the live user can log in over serial, that `linbox-desktop` is installed, that the OS identifies as Linbox OS, that `linbox version` reports this build, and that `linbox doctor` agrees with the system (failed units, memory, Secure Boot) and reaches `apt.linbox.in`. It also checks that `apt update` is clean and has no Linbox package to downgrade, that zram swap is active with the configured size and zstd, that `fstrim.timer` is enabled, that the Plasma wallpaper, login and GRUB backgrounds come from the Linbox theme and `/etc/issue` is Linbox's, that the installer is Linbox's Calamares config with the boot loader packages in the medium's package pool, that no Xorg packages or processes exist, and that SDDM autologin starts a Plasma **Wayland** session (`kwin_wayland`). It saves the serial log and a screenshot. |
+| `boot-test` | [`vm/boot-test.py`](vm/boot-test.py) boots the ISO in QEMU/OVMF **with Secure Boot enforced**. It checks that the live user can log in over serial, that `linbox-desktop` is installed, that the OS identifies as Linbox OS, that `linbox version` reports this build, and that `linbox doctor` agrees with the system (failed units, memory, Secure Boot) and reaches `apt.linbox.in`. It also checks that `apt update` is clean and has no Linbox package to downgrade, that zram swap is active with the configured size and zstd, that `fstrim.timer` is enabled, that the Plasma wallpaper, login and GRUB backgrounds come from the Linbox theme and `/etc/issue` is Linbox's, that SDDM's default theme, the About page logo and Konsole's default profile are Linbox's, that the installer is Linbox's Calamares config with the boot loader packages in the medium's package pool, that no Xorg packages or processes exist, and that SDDM autologin starts a Plasma **Wayland** session (`kwin_wayland`). It saves the serial log and a screenshot. |
 
 ## Manual (M1/M2 exit): install to disk with Calamares
 
@@ -64,7 +70,9 @@ Calamares has no unattended mode, so this step is manual for now.
 2. Boot the ISO and open **Install Linbox OS** from the desktop. Check that
    the installer shows Linbox OS branding and that the swap choices are "No
    swap" and "Swap to file". Use the default erase-disk partitioning.
-3. Reboot (Secure Boot still on), reconnect the network, log in and run these
+3. Reboot (Secure Boot still on). The login screen should show the Linbox
+   logo on the Linbox background, and after login, System Settings > About
+   this System the Linbox logo. Reconnect the network, log in and run these
    commands. Record the results in the PR:
    ```sh
    cat /etc/os-release | grep -E '^(ID|PRETTY_NAME)='             # expect: linbox, Linbox OS
@@ -74,6 +82,7 @@ Calamares has no unattended mode, so this step is manual for now.
    mokutil --sb-state                                             # expect: SecureBoot enabled
    sudo efibootmgr -v | grep -i debian                            # boot entry: \EFI\debian\shimx64.efi
    grep -m1 ^menuentry /boot/grub/grub.cfg                        # expect: 'Linbox OS GNU/Linux'
+   readlink -e /usr/share/sddm/themes/debian-theme               # expect: /usr/share/sddm/themes/linbox
    cat /etc/apt/sources.list.d/debian.sources                     # trixie, updates, security; non-free-firmware
    swapon --show                                                  # expect: /dev/zram0 only
    sudo apt update && sudo apt full-upgrade                       # clean, no errors

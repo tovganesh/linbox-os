@@ -16,10 +16,13 @@
 #   4. `linbox version` and `linbox doctor` report this system accurately
 #   5. reinstalling keeps the diversion; removing restores Debian's os-release, issue
 #      files and theme exactly
-#   6. linbox-desktop resolves (simulated, not installed) to Plasma on Wayland: SDDM with
+#   6. linbox-desktop-settings (installed with Plasma's SDDM theme, without Recommends):
+#      SDDM's default theme is Linbox's and its greeter loads it without QML errors;
+#      Plasma reads the About logo and Konsole profile; removing restores Debian's
+#   7. linbox-desktop resolves (simulated, not installed) to Plasma on Wayland: SDDM with
 #      Xephyr and no Xorg server or kwin-x11 from its dependencies; the image's package
 #      lists resolve with no other X server or terminal; Konsole and Firefox can be left out
-#   7. linbox-installer-config: every Calamares config parses and every step exists,
+#   8. linbox-installer-config: every Calamares config parses and every step exists,
 #      GRUB stays in /EFI/debian, the partition and swap defaults, branding without log
 #      upload; the helpers write deb822 Debian sources with non-free-firmware
 set -euo pipefail
@@ -70,9 +73,11 @@ pass "lintian clean"
 echo "==> 3. Install linbox-base"
 sha_debian=$(sha256sum /usr/lib/os-release | cut -d' ' -f1)
 sha_issue=$(cat /etc/issue /etc/issue.net | sha256sum)
-# Everything but the desktop meta-package (step 6 resolves it without installing Plasma)
-# and the live-only installer config (step 7 checks it unpacked).
-mapfile -t base_debs < <(find "$T/debs" -name 'linbox-*.deb' ! -name 'linbox-desktop_*' 	! -name 'linbox-installer-config_*' | sort)
+# Everything but the desktop meta-package (step 7 resolves it without installing Plasma),
+# the desktop settings (step 6: they need Plasma's SDDM theme) and the live-only
+# installer config (step 8 checks it unpacked).
+mapfile -t base_debs < <(find "$T/debs" -name 'linbox-*.deb' ! -name 'linbox-desktop_*' \
+	! -name 'linbox-desktop-settings_*' ! -name 'linbox-installer-config_*' | sort)
 DEBIAN_FRONTEND=noninteractive apt-get install -y -q "${base_debs[@]}" >/dev/null
 id="$(osval /etc/os-release ID) $(osval /etc/os-release ID_LIKE) $(osval /etc/os-release VERSION_CODENAME)"
 [ "$id" = "linbox debian trixie" ] || fail "os-release says: $id"
@@ -223,7 +228,54 @@ apt-get purge -y -q linbox-branding >/dev/null
 [ ! -e /etc/issue.linbox ] || fail "purge left /etc/issue.linbox"
 pass "removing linbox-branding restores Debian's issue files and theme"
 
-echo "==> 6. linbox-desktop dependencies (simulated)"
+echo "==> 6. linbox-desktop-settings"
+about=/etc/xdg/kcm-about-distrorc
+sha_about=$(sha256sum "$about" | cut -d' ' -f1)
+DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
+	"$T"/debs/linbox-desktop-settings_*.deb "$T"/debs/linbox-branding_*.deb >/dev/null
+sddm_theme=/usr/share/sddm/themes/linbox
+[ "$(readlink -e /usr/share/sddm/themes/debian-theme)" = "$sddm_theme" ] ||
+	fail "SDDM's default theme (debian-theme) is not Linbox's"
+for f in Main.qml faces "$(sed -n 's/^logo=//p' "$sddm_theme/theme.conf")" \
+	"$(sed -n 's/^background=//p' "$sddm_theme/theme.conf")"; do
+	[ -e "$(cd "$sddm_theme" && readlink -e "$f")" ] || fail "SDDM theme: $f does not exist"
+done
+# SDDM's own greeter, in its test mode on Qt's offscreen platform: it logs a missing or
+# broken QML file ("Fallback to embedded theme") and QML warnings (file.qml:LINE:...).
+mkdir -m 0700 "$T/xdg-runtime"
+LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen XDG_RUNTIME_DIR=$T/xdg-runtime \
+	timeout 20 sddm-greeter-qt6 --test-mode --theme /usr/share/sddm/themes/debian-theme \
+	> "$T/greeter.log" 2>&1 || true
+grep -q "^Adding view for" "$T/greeter.log" || { cat "$T/greeter.log" >&2; fail "the SDDM greeter did not start"; }
+if grep -E "Fallback to embedded theme|\.qml:[0-9]+|No such file" "$T/greeter.log" >&2; then
+	fail "the SDDM greeter reports errors in the Linbox theme"
+fi
+[ "$(readlink $about)" = kcm-about-distrorc.linbox ] || fail "$about is not displaced"
+[ -e $about.linbox-orig ] || fail "Debian's $about was not kept"
+# Plasma reads these through KConfig's /etc/xdg cascade; kreadconfig6 does the same.
+kread() { LANG=C.UTF-8 kreadconfig6 --file "$1" --group "$2" --key "$3" 2>/dev/null; }
+[ "$(kread kcm-about-distrorc General LogoPath)" = linbox ] || fail "About page logo is not linbox"
+[ -e /usr/share/icons/hicolor/scalable/apps/linbox.svg ] || fail "the linbox icon is missing"
+[ "$(kread konsolerc 'Desktop Entry' DefaultProfile)" = Linbox.profile ] || fail "Konsole's default profile"
+[ -e /usr/share/konsole/Linbox.profile ] || fail "the Konsole profile is missing"
+pass "SDDM uses the Linbox theme and its greeter loads it; About logo and Konsole profile set"
+
+apt-get remove -y -q linbox-desktop-settings >/dev/null
+[ "$(sha256sum "$about" | cut -d' ' -f1)" = "$sha_about" ] || fail "Debian's $about not restored"
+[ ! -e $about.linbox-orig ] || fail "kcm-about-distrorc diversion left behind"
+[ "$(readlink -e /usr/share/sddm/themes/debian-theme)" = /usr/share/sddm/themes/debian-breeze ] ||
+	fail "SDDM's theme did not fall back to Debian's"
+dpkg --verify desktop-base || fail "desktop-base files differ from the package"
+apt-get purge -y -q linbox-desktop-settings >/dev/null
+[ ! -e $about.linbox ] || fail "purge left $about.linbox"
+[ ! -e /etc/xdg/konsolerc ] || fail "purge left /etc/xdg/konsolerc"
+pass "removing linbox-desktop-settings restores Debian's About file and login theme"
+# Take Plasma out again: step 7 resolves linbox-desktop on a system without it.
+apt-get autoremove --purge -y -q >/dev/null
+[ "$(dpkg-query -W -f='${Status}' plasma-workspace 2>/dev/null || true)" != "install ok installed" ] ||
+	fail "autoremove left Plasma installed"
+
+echo "==> 7. linbox-desktop dependencies (simulated)"
 apt-get update -q >/dev/null
 # Packages apt would install for linbox-desktop plus EXTRA (apt-get install arguments).
 resolve() { # EXTRA...
@@ -254,7 +306,7 @@ resolve xserver-xorg- xserver-xorg-core- kwin-x11- konsole- firefox-esr- > "$T/r
 	fail "Konsole or Firefox cannot be left out"
 pass "the image's selection resolves without Xorg, xnest or zutty; Konsole and Firefox are optional"
 
-echo "==> 7. linbox-installer-config"
+echo "==> 8. linbox-installer-config"
 ic=$T/installer-config
 dpkg-deb -x "$T"/debs/linbox-installer-config_*.deb "$ic"
 # Module names the calamares package provides, from its file list (not installed: Qt).

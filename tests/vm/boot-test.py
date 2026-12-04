@@ -263,6 +263,16 @@ def main():
                   "/etc/issue.net.linbox", "Linbox OS"],
               out.replace("\n", " | "))
 
+        # linbox-desktop-settings: SDDM's default theme (debian-theme) is Linbox's, and Plasma
+        # reads the About logo and Konsole's default profile from the /etc/xdg defaults.
+        rc, out = ser.run("readlink -e /usr/share/sddm/themes/debian-theme; "
+                          "kreadconfig6 --file kcm-about-distrorc --group General --key LogoPath 2>/dev/null; "
+                          "kreadconfig6 --file konsolerc --group 'Desktop Entry' --key DefaultProfile 2>/dev/null")
+        check("desktop settings: sddm theme, about logo, konsole profile",
+              [ln.strip() for ln in out.strip().splitlines()] == [
+                  "/usr/share/sddm/themes/linbox", "linbox", "Linbox.profile"],
+              out.replace("\n", " | "))
+
         # Installer: Linbox's Calamares settings, and the boot loader packages it installs
         # offline from the package pool on the live medium.
         rc, out = ser.run("grep -h '^branding:' /etc/calamares/settings.conf; "

@@ -1,0 +1,3 @@
+# Linbox OS default for Konsole. A user's own ~/.config/konsolerc wins.
+[Desktop Entry]
+DefaultProfile=Linbox.profile
