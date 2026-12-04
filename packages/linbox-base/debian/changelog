@@ -1,3 +1,11 @@
+linbox-base (0.3.0) trixie-testing; urgency=medium
+
+  * Name the GRUB boot menu entries "Linbox OS GNU/Linux". GRUB_DISTRIBUTOR
+    stays "Debian GNU/Linux" for grub-install, so GRUB keeps /EFI/debian.
+  * Refresh an installed GRUB's menu on configure.
+
+ -- Linbox OS Developers <os@linbox.in>  Fri, 04 Dec 2026 00:00:00 +0000
+
 linbox-base (0.2.0) trixie-testing; urgency=medium
 
   * Turn on zram swap: depend on systemd-zram-generator and ship

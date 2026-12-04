@@ -14,14 +14,18 @@ container:
 - lintian, with no errors or warnings allowed
 - installs `linbox-base` and its dependencies on Debian 13 and checks:
   - the OS identity (D7), with Debian's `os-release` diverted
-  - GRUB keeps `/EFI/debian`
+  - GRUB keeps `/EFI/debian`, and its menu says "Linbox OS GNU/Linux"
+    (`GRUB_DISTRIBUTOR` read as `grub-install` and `grub-mkconfig` read it)
+  - `linbox-branding` selects the Linbox desktop-base theme, every image that
+    follows it exists, and `/etc/issue` is displaced
   - zram is sized as documented (half the RAM, at most 8 GiB, zstd), using
     zram-generator's test mode with a fake `/proc/meminfo`, and an `/etc`
     override wins
 - checks `linbox version` and `linbox doctor` against dpkg, `/proc` and a
   deliberately broken keyring
 - reinstalls, removes and purges the packages, and checks that Debian's
-  `os-release` comes back byte for byte
+  `os-release`, `/etc/issue` and the desktop-base theme come back byte for
+  byte
 - resolves `linbox-desktop` with apt (simulated, so Plasma is not
   downloaded): its dependencies bring Plasma on Wayland and SDDM with Xephyr
   but no Xorg server or `kwin-x11`; the image's package lists resolve with
@@ -46,7 +50,7 @@ throwaway key (see [docs/apt-repository.md](../docs/apt-repository.md)).
 | `lint` | Build scripts and hooks pass `shellcheck`; Python tools compile. |
 | `build` (×2) | The ISO builds from the pinned Debian snapshot. The build fails if any Xorg component is installed (hook `9000-linbox-assert-no-xorg`). |
 | `reproducibility` | Two independent builds of the same commit produce identical package manifests. |
-| `boot-test` | [`vm/boot-test.py`](vm/boot-test.py) boots the ISO in QEMU/OVMF **with Secure Boot enforced**. It checks that the live user can log in over serial, that `linbox-desktop` is installed, that the OS identifies as Linbox OS, that `linbox version` reports this build, and that `linbox doctor` agrees with the system (failed units, memory, Secure Boot) and reaches `apt.linbox.in`. It also checks that `apt update` is clean and has no Linbox package to downgrade, that zram swap is active with the configured size and zstd, that `fstrim.timer` is enabled, that the installer is Linbox's Calamares config with the boot loader packages in the medium's package pool, that no Xorg packages or processes exist, and that SDDM autologin starts a Plasma **Wayland** session (`kwin_wayland`). It saves the serial log and a screenshot. |
+| `boot-test` | [`vm/boot-test.py`](vm/boot-test.py) boots the ISO in QEMU/OVMF **with Secure Boot enforced**. It checks that the live user can log in over serial, that `linbox-desktop` is installed, that the OS identifies as Linbox OS, that `linbox version` reports this build, and that `linbox doctor` agrees with the system (failed units, memory, Secure Boot) and reaches `apt.linbox.in`. It also checks that `apt update` is clean and has no Linbox package to downgrade, that zram swap is active with the configured size and zstd, that `fstrim.timer` is enabled, that the Plasma wallpaper, login and GRUB backgrounds come from the Linbox theme and `/etc/issue` is Linbox's, that the installer is Linbox's Calamares config with the boot loader packages in the medium's package pool, that no Xorg packages or processes exist, and that SDDM autologin starts a Plasma **Wayland** session (`kwin_wayland`). It saves the serial log and a screenshot. |
 
 ## Manual (M1/M2 exit): install to disk with Calamares
 
@@ -69,6 +73,7 @@ Calamares has no unattended mode, so this step is manual for now.
    loginctl show-session "$XDG_SESSION_ID" -p Type                # expect: Type=wayland
    mokutil --sb-state                                             # expect: SecureBoot enabled
    sudo efibootmgr -v | grep -i debian                            # boot entry: \EFI\debian\shimx64.efi
+   grep -m1 ^menuentry /boot/grub/grub.cfg                        # expect: 'Linbox OS GNU/Linux'
    cat /etc/apt/sources.list.d/debian.sources                     # trixie, updates, security; non-free-firmware
    swapon --show                                                  # expect: /dev/zram0 only
    sudo apt update && sudo apt full-upgrade                       # clean, no errors

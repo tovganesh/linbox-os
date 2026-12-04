@@ -25,6 +25,8 @@ for name in "$@"; do
 	find "$SCRATCH/$name" -type d -exec chmod 0755 {} +
 	find "$SCRATCH/$name" -type f -exec chmod 0644 {} +
 	chmod 0755 "$SCRATCH/$name/debian/rules"
+	# The package's own Build-Depends (setup-build-env installs only the common tools).
+	DEBIAN_FRONTEND=noninteractive apt-get build-dep -y -q --no-install-recommends "$SCRATCH/$name" >/dev/null
 	# One version, one binary: timestamps always come from debian/changelog (dpkg's
 	# default), never from a caller's SOURCE_DATE_EPOCH (build-iso exports the snapshot
 	# date). Otherwise the ISO gets a different 0.1.0 than apt.linbox.in, and apt sees

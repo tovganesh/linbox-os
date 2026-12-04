@@ -41,6 +41,7 @@ packages:                        # Linbox packages from packages/ built into thi
   - linbox-repository
   - linbox-system
   - linbox-base                  # OS identity (D7); depends on the three above
+  - linbox-branding              # artwork (desktop-base theme), /etc/issue
   - linbox-desktop               # default edition: Plasma 6 on Wayland; depends on linbox-base
   - linbox-installer-config      # live only: Calamares settings; removed from installed systems
 
@@ -51,7 +52,7 @@ editions:
   default:
     desktop: plasma              # decision D3 — KDE Plasma 6 on Wayland
     install:
-      - linbox-desktop           # meta-package; pulls linbox-base (branding, settings: later in M2)
+      - linbox-desktop           # meta-package; pulls linbox-base and linbox-branding (settings: later in M2)
     live_only:
       - linbox-installer-config  # Calamares config + branding, not copied to the target
   # focus:                       # future Hyprland edition — reuses linbox-base

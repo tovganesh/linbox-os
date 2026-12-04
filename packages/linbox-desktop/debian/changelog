@@ -1,3 +1,10 @@
+linbox-desktop (0.2.0) trixie-testing; urgency=medium
+
+  * Depend on linbox-branding (Linbox OS wallpaper, lock screen, login and
+    GRUB backgrounds, console banner).
+
+ -- Linbox OS Developers <os@linbox.in>  Fri, 04 Dec 2026 00:00:00 +0000
+
 linbox-desktop (0.1.0) trixie-testing; urgency=medium
 
   * Initial release (Milestone M2): the default edition's package selection,

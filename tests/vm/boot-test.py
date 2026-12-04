@@ -252,6 +252,17 @@ def main():
         rc, out = ser.run("systemctl is-enabled fstrim.timer")
         check("fstrim timer enabled", out.strip() == "enabled", out)
 
+        # linbox-branding: Plasma's default wallpaper (DebianTheme), the login and GRUB
+        # backgrounds resolve into the Linbox theme; /etc/issue is Linbox's.
+        rc, out = ser.run("for f in /usr/share/wallpapers/DebianTheme /usr/share/images/desktop-base/login-background.svg "
+                          "/usr/share/images/desktop-base/desktop-grub.png /etc/issue.net; do "
+                          "t=$(readlink -e $f) && echo ${t#/usr/share/desktop-base/} || echo $f MISSING; done; cat /etc/issue.net")
+        check("branding: linbox theme",
+              [ln.strip() for ln in out.strip().splitlines()] == [
+                  "linbox-theme/wallpaper", "linbox-theme/login/background.svg", "linbox-theme/grub/grub-4x3.png",
+                  "/etc/issue.net.linbox", "Linbox OS"],
+              out.replace("\n", " | "))
+
         # Installer: Linbox's Calamares settings, and the boot loader packages it installs
         # offline from the package pool on the live medium.
         rc, out = ser.run("grep -h '^branding:' /etc/calamares/settings.conf; "

@@ -1,0 +1,17 @@
+#!/bin/sh
+# Select the Linbox theme through desktop-base's desktop-theme alternative. Debian's
+# own default theme has priority 50; removing this package falls back to it.
+set -e
+
+if [ "$1" = configure ]; then
+	update-alternatives --install /usr/share/desktop-base/active-theme desktop-theme \
+		/usr/share/desktop-base/linbox-theme 60
+	# GRUB reads its background when grub.cfg is generated: refresh an installed GRUB.
+	if command -v update-grub >/dev/null && [ -e /boot/grub/grub.cfg ]; then
+		update-grub || echo "W: update-grub failed; run it to show the new GRUB background" >&2
+	fi
+fi
+
+#DEBHELPER#
+
+exit 0
