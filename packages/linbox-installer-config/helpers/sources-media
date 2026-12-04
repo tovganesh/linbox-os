@@ -1,0 +1,32 @@
+#!/bin/sh
+# Calamares step (linbox-installer-config): while the installer runs, the target's
+# only APT source is the package pool on the live medium (boot loader packages), so
+# an install gives the same result online and offline.
+#   sources-media ROOT       bind-mount the medium, park the target's sources
+#   sources-media -u ROOT    undo both
+set -eu
+undo=false
+if [ "${1-}" = -u ]; then undo=true; shift; fi
+root=${1:?usage: sources-media [-u] ROOT}
+medium=/run/live/medium
+apt=$root/etc/apt
+media_list=$apt/sources.list.d/linbox-live-medium.list
+off=.linbox-installer-off
+
+if $undo; then
+	rm -f "$media_list"
+	for f in "$apt/sources.list$off" "$apt"/sources.list.d/*"$off"; do
+		if [ -e "$f" ]; then mv "$f" "${f%"$off"}"; fi
+	done
+	if mountpoint -q "$root$medium"; then umount "$root$medium"; fi
+	exit 0
+fi
+
+[ -d "$medium/dists" ] || { echo "E: no package pool on the live medium ($medium/dists)" >&2; exit 1; }
+for f in "$apt/sources.list" "$apt"/sources.list.d/*.list "$apt"/sources.list.d/*.sources; do
+	if [ -e "$f" ]; then mv "$f" "$f$off"; fi
+done
+mkdir -p "$root$medium"
+mount --bind "$medium" "$root$medium"
+echo "deb [trusted=yes] file:$medium trixie main" > "$media_list"
+chroot "$root" apt-get update

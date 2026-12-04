@@ -1,0 +1,8 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@
+
+# The installer helpers are programs (build-packages resets every file to 0644).
+execute_after_dh_fixperms:
+	chmod 0755 debian/linbox-installer-config/usr/lib/linbox/installer/*

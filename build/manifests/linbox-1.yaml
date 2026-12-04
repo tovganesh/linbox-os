@@ -42,6 +42,7 @@ packages:                        # Linbox packages from packages/ built into thi
   - linbox-system
   - linbox-base                  # OS identity (D7); depends on the three above
   - linbox-desktop               # default edition: Plasma 6 on Wayland; depends on linbox-base
+  - linbox-installer-config      # live only: Calamares settings; removed from installed systems
 
 installer:                       # decision D4
   type: calamares

@@ -1,0 +1,28 @@
+#!/bin/sh
+# Calamares step (linbox-installer-config): write the installed system's Debian APT
+# sources (deb822), with non-free-firmware for device firmware updates.
+# The Linbox repository comes from the linbox-repository package and is kept.
+#   sources-final ROOT
+set -eu
+root=${1:?usage: sources-final ROOT}
+apt=$root/etc/apt
+
+rm -f "$apt/sources.list"
+cat > "$apt/sources.list.d/debian.sources" <<'SOURCES'
+# Debian 13 (trixie). Written by the Linbox OS installer.
+# See https://wiki.debian.org/SourcesList for more information.
+Types: deb
+URIs: http://deb.debian.org/debian/
+Suites: trixie trixie-updates
+Components: main non-free-firmware
+Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp
+
+Types: deb
+URIs: http://security.debian.org/debian-security/
+Suites: trixie-security
+Components: main non-free-firmware
+Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp
+SOURCES
+
+# Refresh the package lists; offline, the first `apt update` after boot does it.
+chroot "$root" apt-get update || echo "W: apt-get update failed (offline?); run 'sudo apt update' after the first boot" >&2

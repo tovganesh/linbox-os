@@ -1,0 +1,7 @@
+#!/bin/sh
+# Puts the "Install Linbox OS" launcher on the live user's desktop (autostart).
+set -eu
+desktop=$(xdg-user-dir DESKTOP)
+mkdir -p "$desktop"
+cp /usr/share/applications/linbox-install.desktop "$desktop/"
+chmod +x "$desktop/linbox-install.desktop"

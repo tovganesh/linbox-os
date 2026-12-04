@@ -10,6 +10,7 @@ Checks (Milestones M1, M2):
     (failed units, memory, Secure Boot) and reaches the Linbox repository
   * zram swap is active as linbox-base configures it, and the fstrim timer is enabled
   * `apt update` against apt.linbox.in is clean
+  * the installer is Linbox's Calamares config, with boot loader packages in the medium's pool
   * no Xorg server package is installed and no Xorg process runs
   * SDDM autologin starts a Plasma *Wayland* session (kwin_wayland running)
 
@@ -250,6 +251,21 @@ def main():
         check("zram swap active", rc == 0 and size_ok and z[0] == "1" and "[zstd]" in z[1], out.replace("\n", " | "))
         rc, out = ser.run("systemctl is-enabled fstrim.timer")
         check("fstrim timer enabled", out.strip() == "enabled", out)
+
+        # Installer: Linbox's Calamares settings, and the boot loader packages it installs
+        # offline from the package pool on the live medium.
+        rc, out = ser.run("grep -h '^branding:' /etc/calamares/settings.conf; "
+                          "grep -h '^efiBootloaderId:' /etc/calamares/modules/bootloader.conf; "
+                          "grep -h '^Name=' /usr/share/applications/linbox-install.desktop; "
+                          "dpkg-query -W -f='${Status}' calamares-settings-debian 2>/dev/null | grep -c 'ok installed'")
+        check("installer: linbox calamares settings",
+              [ln.strip() for ln in out.strip().splitlines()] == ["branding: linbox", 'efiBootloaderId: "debian"', "Name=Install Linbox OS", "0"],
+              out.replace("\n", " | "))
+        rc, out = ser.run("m=/run/live/medium; grep -h '^Suite:' $m/dists/trixie/Release; for p in grub-efi-amd64 "
+                          "grub-efi-amd64-signed shim-signed efibootmgr grub-pc cryptsetup-initramfs; do "
+                          "[ -n \"$(find $m/pool -name \"${p}_*.deb\")\" ] && echo $p || echo $p MISSING; done")
+        check("installer: boot loader pool on medium", out.startswith("Suite: trixie") and "MISSING" not in out,
+              out.replace("\n", " | "))
 
         rc, out = ser.run("dpkg-query -W -f='${binary:Package} ${Status}\\n' 'xserver-xorg*' 'xorg' 2>/dev/null"
                           " | grep 'install ok installed' || true")

@@ -1,0 +1,12 @@
+# Package pool on the live medium (pool/, dists/trixie): what the installer puts into
+# the installed system that the live image itself doesn't have. Used offline by
+# linbox-installer-config's bootloader-config step. live-build downloads each list
+# with its dependencies. EFI boot (Secure Boot with Debian's signed chain) and
+# full-disk encryption:
+grub-efi-amd64
+grub-efi-amd64-signed
+shim-signed
+efibootmgr
+cryptsetup
+cryptsetup-initramfs
+keyutils

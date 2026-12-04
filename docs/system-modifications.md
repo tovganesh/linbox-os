@@ -18,6 +18,19 @@ behaviour a Debian user would expect, is listed here. The rules
 | `linbox-repository` | `/etc/apt/sources.list.d/linbox.sources` (new conffile) | Adds the Linbox APT repository, trusted only through `Signed-By` with the Linbox keyring. | `apt purge linbox-repository`. |
 | `linbox-keyring` | `/usr/share/keyrings/linbox-archive-keyring.asc` (new file) | The Linbox archive public key. It is not added to APT's global trust. | `apt remove linbox-keyring`. |
 
+## Set by the installer
+
+`linbox-installer-config` exists only on the live medium, so these are not
+package changes on an installed system. They are what Calamares sets up
+differently from Debian's own live installer (`calamares-settings-debian`):
+
+| Path | What the installer does | Debian's live installer |
+|---|---|---|
+| `/etc/apt/sources.list.d/debian.sources` | deb822 sources for `trixie`, `trixie-updates` and `trixie-security`, components `main non-free-firmware`, `Signed-By` Debian's archive keyring. `/etc/apt/sources.list` is removed. | One-line `/etc/apt/sources.list`, also with `deb-src` lines and `trixie-backports`. |
+| EFI system partition | GRUB and shim in `/EFI/debian` (`efiBootloaderId`), as Debian's signed GRUB requires. | The same directory, derived from the branding name "Debian". |
+| `/etc/fstab` | `defaults,noatime`, no `discard`: the weekly `fstrim.timer` trims SSDs. | Adds `discard` on SSDs. |
+| Swap | None on disk by default (zram from `linbox-base`); an optional swap file. No hibernation swap: Debian's kernel blocks hibernation under Secure Boot. | Calamares' defaults. |
+
 ## Known effects of the OS identity
 
 - Third-party install instructions that build URLs from `$ID` (for example

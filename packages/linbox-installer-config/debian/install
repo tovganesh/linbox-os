@@ -1,0 +1,6 @@
+calamares/settings.conf etc/calamares/
+calamares/modules/*.conf etc/calamares/modules/
+calamares/branding/linbox/* etc/calamares/branding/linbox/
+helpers/* usr/lib/linbox/installer/
+xdg/linbox-install.desktop usr/share/applications/
+xdg/linbox-install-icon.desktop etc/xdg/autostart/

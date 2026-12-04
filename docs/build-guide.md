@@ -71,6 +71,10 @@ the container:
      hook fails the build if the result does not say `ID=linbox`.
    - `9000-linbox-assert-no-xorg` fails the build if any Xorg server or X11
      session package is installed (decision D2).
+   The `*.list.binary` package lists put a package pool on the ISO
+   (`pool/`, `dists/trixie`): the boot loader packages (signed GRUB and shim,
+   or `grub-pc`) and LUKS tools that the installer adds to the installed
+   system, offline.
 5. **Artefacts.** The ISO, the manifest, the build info, the checksums and the
    log are copied to `out/`.
 

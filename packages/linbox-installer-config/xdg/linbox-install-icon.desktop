@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Add Linbox OS installer icon
+Exec=/usr/lib/linbox/installer/add-desktop-icon
+NoDisplay=true
+StartupNotify=false
+X-KDE-autostart-phase=1

@@ -31,8 +31,9 @@ SNAPSHOT=$(sed -n 's/^  snapshot: "\(.*\)"$/\1/p' "$MANIFEST")
 SNAP=http://snapshot.debian.org/archive/debian/$SNAPSHOT
 SNAP_SEC=http://snapshot.debian.org/archive/debian-security/$SNAPSHOT
 
+# apt-utils: apt-ftparchive indexes the package pool on the ISO (*.list.binary).
 MANIFEST=$MANIFEST "$SRC/build/scripts/setup-build-env" \
-	live-build debootstrap xorriso squashfs-tools mtools dosfstools cpio
+	live-build debootstrap xorriso squashfs-tools mtools dosfstools cpio apt-utils
 
 eval "$(python3 - "$MANIFEST" <<'PY'
 import shlex, sys, yaml
