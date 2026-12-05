@@ -41,7 +41,7 @@ packages:                        # Linbox packages from packages/ built into thi
   - linbox-repository
   - linbox-system
   - linbox-base                  # OS identity (D7); depends on the three above
-  - linbox-branding              # artwork (desktop-base theme), /etc/issue
+  - linbox-branding              # artwork (desktop-base theme), /etc/issue, /etc/motd
   - linbox-desktop-settings      # Plasma defaults: About logo, SDDM theme, Konsole profile
   - linbox-desktop               # default edition: Plasma 6 on Wayland; depends on linbox-base
   - linbox-installer-config      # live only: Calamares settings; removed from installed systems

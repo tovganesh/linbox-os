@@ -1,3 +1,10 @@
+linbox-base (0.4.0) trixie-testing; urgency=medium
+
+  * Depend on util-linux-extra for hwclock: the installer sets the hardware
+    clock with it, and the step failed (non-fatally) without it.
+
+ -- Linbox OS Developers <os@linbox.in>  Sat, 05 Dec 2026 12:00:00 +0000
+
 linbox-base (0.3.0) trixie-testing; urgency=medium
 
   * Name the GRUB boot menu entries "Linbox OS GNU/Linux". GRUB_DISTRIBUTOR

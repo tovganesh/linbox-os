@@ -1,3 +1,10 @@
+linbox-branding (0.2.0) trixie-testing; urgency=medium
+
+  * Replace Debian's unchanged /etc/motd with a Linbox OS one; put Debian's
+    back on removal if the admin has not changed it.
+
+ -- Linbox OS Developers <os@linbox.in>  Sat, 05 Dec 2026 12:00:00 +0000
+
 linbox-branding (0.1.0) trixie-testing; urgency=medium
 
   * Initial release (Milestone M2): first-pass desktop-base theme

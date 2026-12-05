@@ -23,6 +23,10 @@ Description: Linbox OS artwork and console branding
   * the linbox icon
   * the text console login banner (/etc/issue), which shows the OS name
     from os-release; Debian's file is kept and restored on removal
+  * the login message (/etc/motd), which names Linbox OS. /etc/motd is the
+    admin's file: it is replaced only while it is still Debian's unchanged
+    text, and Debian's text is put back on removal only if it is still
+    Linbox's
  .
  This is first-pass artwork; the files can be replaced without changing
  anything else.

@@ -12,10 +12,11 @@
 #      Debian's os-release is kept, GRUB keeps its /EFI/debian directory but its menu says
 #      Linbox OS, and zram is sized as documented (half the RAM, at most 8 GiB, zstd;
 #      /etc overrides win). linbox-branding selects the Linbox desktop-base theme and
-#      displaces /etc/issue
+#      displaces /etc/issue; /etc/motd is Linbox's while it was Debian's unchanged text;
+#      hwclock is installed (the installer sets the hardware clock with it)
 #   4. `linbox version` and `linbox doctor` report this system accurately
 #   5. reinstalling keeps the diversion; removing restores Debian's os-release, issue
-#      files and theme exactly
+#      files, motd and theme exactly; an admin's own /etc/motd is never touched
 #   6. linbox-desktop-settings (installed with Plasma's SDDM theme, without Recommends):
 #      SDDM's default theme is Linbox's and its greeter loads it without QML errors;
 #      Plasma reads the About logo and Konsole profile; removing restores Debian's
@@ -73,6 +74,7 @@ pass "lintian clean"
 echo "==> 3. Install linbox-base"
 sha_debian=$(sha256sum /usr/lib/os-release | cut -d' ' -f1)
 sha_issue=$(cat /etc/issue /etc/issue.net | sha256sum)
+cmp -s /etc/motd /usr/share/base-files/motd || fail "the container's /etc/motd is not Debian's default"
 # Everything but the desktop meta-package (step 7 resolves it without installing Plasma),
 # the desktop settings (step 6: they need Plasma's SDDM theme) and the live-only
 # installer config (step 8 checks it unpacked).
@@ -132,7 +134,11 @@ grep -q Linbox /etc/issue.net || fail "/etc/issue.net does not name Linbox"
 for f in issue issue.net; do
 	[ -e "/etc/$f.linbox-orig" ] || fail "Debian's /etc/$f was not kept"
 done
-pass "branding: $n desktop-base images resolve into the Linbox theme; /etc/issue is Linbox's"
+cmp -s /etc/motd /usr/share/linbox-branding/motd || fail "/etc/motd is not Linbox's"
+grep -q "Linbox OS" /etc/motd || fail "/etc/motd does not name Linbox OS"
+pass "branding: $n desktop-base images resolve into the Linbox theme; /etc/issue and /etc/motd are Linbox's"
+[ -x /usr/sbin/hwclock ] || fail "hwclock is missing (util-linux-extra)"
+pass "hwclock is installed"
 
 # zram: run the generator in its test mode against the installed config, with a fake
 # /proc/meminfo, and read the device size it would create. Prints e.g. "3906MB".
@@ -226,7 +232,18 @@ esac
 dpkg --verify base-files || fail "base-files files differ from the package"
 apt-get purge -y -q linbox-branding >/dev/null
 [ ! -e /etc/issue.linbox ] || fail "purge left /etc/issue.linbox"
-pass "removing linbox-branding restores Debian's issue files and theme"
+cmp -s /etc/motd /usr/share/base-files/motd || fail "Debian's /etc/motd not restored"
+pass "removing linbox-branding restores Debian's issue files, motd and theme"
+
+# /etc/motd is the admin's: a changed one survives install, upgrade and remove.
+echo "local message" > /etc/motd
+dpkg -i "$T"/debs/linbox-branding_*.deb >/dev/null
+dpkg -i "$T"/debs/linbox-branding_*.deb >/dev/null
+[ "$(cat /etc/motd)" = "local message" ] || fail "installing linbox-branding replaced the admin's /etc/motd"
+apt-get purge -y -q linbox-branding >/dev/null
+[ "$(cat /etc/motd)" = "local message" ] || fail "removing linbox-branding replaced the admin's /etc/motd"
+cp /usr/share/base-files/motd /etc/motd
+pass "an admin's own /etc/motd is left alone"
 
 echo "==> 6. linbox-desktop-settings"
 about=/etc/xdg/kcm-about-distrorc

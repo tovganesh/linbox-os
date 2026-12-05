@@ -186,6 +186,9 @@ def main():
         if not check("installation succeeds", outcome == "succeeded", "%s; last: %s" % (outcome, o[-80:])):
             shot("install-failed")
             raise RuntimeError("installation did not succeed")
+        check("installer set the hardware clock (hwclock job)",
+              'Running QList("hwclock"' in log and "Hwclock returned error" not in log and "Setting hwclock failed" not in log,
+              "; ".join(ln.split("]: ", 1)[-1] for ln in log.splitlines() if "wclock" in ln)[:300])
         time.sleep(3)
         shot("finished")
 
@@ -252,6 +255,9 @@ def main():
               json.dumps(doc))
         rc, o = ser.run("systemctl --failed --no-legend --plain")
         check("installed: no failed units", o == "", o)
+        rc, o = ser.run("cmp /etc/motd /usr/share/linbox-branding/motd && echo motd-linbox; test -x /usr/sbin/hwclock && echo hwclock")
+        check("installed: Linbox login message, hwclock present", lines(o) == ["motd-linbox", "hwclock"],
+              o.replace("\n", " | "))
         rc, o = ser.run("readlink -e /usr/share/sddm/themes/debian-theme")
         check("installed: SDDM uses the Linbox theme", o == "/usr/share/sddm/themes/linbox", o)
         # The login screen fades its controls after a minute without input, and only

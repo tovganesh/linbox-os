@@ -4,6 +4,12 @@ set -e
 if [ "$1" = remove ] || [ "$1" = deconfigure ]; then
 	update-alternatives --remove desktop-theme /usr/share/desktop-base/linbox-theme
 fi
+# Put Debian's /etc/motd back, unless the admin has changed Linbox's.
+if [ "$1" = remove ] && [ -e /usr/share/base-files/motd ] &&
+	cmp -s /etc/motd /usr/share/linbox-branding/motd; then
+	cp /usr/share/base-files/motd /etc/motd.linbox-new
+	mv /etc/motd.linbox-new /etc/motd
+fi
 
 #DEBHELPER#
 
