@@ -160,9 +160,9 @@ def main():
                   "/etc/issue.net.linbox", "Linbox OS"],
               out.replace("\n", " | "))
 
-        rc, out = ser.run("cmp /etc/motd /usr/share/linbox-branding/motd && echo motd-linbox; ls /usr/sbin/hwclock")
+        rc, out = ser.run("cmp /etc/motd /usr/share/linbox-branding/motd && echo motd-linbox; test -x /usr/sbin/hwclock && echo hwclock")
         check("branding: Linbox login message; hwclock present",
-              [ln.strip() for ln in out.strip().splitlines()] == ["motd-linbox", "/usr/sbin/hwclock"],
+              [ln.strip() for ln in out.strip().splitlines()] == ["motd-linbox", "hwclock"],
               out.replace("\n", " | "))
 
         # linbox-desktop-settings: SDDM's default theme (debian-theme) is Linbox's, and Plasma
