@@ -14,6 +14,7 @@ Depends: base-files (>= 13),
          linbox-repository,
          linbox-system,
          systemd-zram-generator,
+         util-linux-extra,
          ${misc:Depends}
 Description: Linbox OS base system
  Makes a Debian 13 system a Linbox OS system. It is shared by every Linbox
@@ -29,3 +30,6 @@ Description: Linbox OS base system
  It turns on compressed swap in RAM (zram): half the RAM, at most 8 GiB,
  compressed with zstd. The setting is a drop-in in
  /usr/lib/systemd/zram-generator.conf.d/ and can be overridden in /etc.
+ .
+ It also pulls in hwclock (util-linux-extra), which the installer uses to
+ set the hardware clock.
