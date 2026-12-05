@@ -160,7 +160,7 @@ def main():
                   "/etc/issue.net.linbox", "Linbox OS"],
               out.replace("\n", " | "))
 
-        rc, out = ser.run("cmp /etc/motd /usr/share/linbox-branding/motd && echo motd-linbox; command -v hwclock")
+        rc, out = ser.run("cmp /etc/motd /usr/share/linbox-branding/motd && echo motd-linbox; ls /usr/sbin/hwclock")
         check("branding: Linbox login message; hwclock present",
               [ln.strip() for ln in out.strip().splitlines()] == ["motd-linbox", "/usr/sbin/hwclock"],
               out.replace("\n", " | "))

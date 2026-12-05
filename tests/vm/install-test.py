@@ -255,7 +255,7 @@ def main():
               json.dumps(doc))
         rc, o = ser.run("systemctl --failed --no-legend --plain")
         check("installed: no failed units", o == "", o)
-        rc, o = ser.run("cmp /etc/motd /usr/share/linbox-branding/motd && echo motd-linbox; command -v hwclock")
+        rc, o = ser.run("cmp /etc/motd /usr/share/linbox-branding/motd && echo motd-linbox; ls /usr/sbin/hwclock")
         check("installed: Linbox login message, hwclock present", lines(o) == ["motd-linbox", "/usr/sbin/hwclock"],
               o.replace("\n", " | "))
         rc, o = ser.run("readlink -e /usr/share/sddm/themes/debian-theme")
