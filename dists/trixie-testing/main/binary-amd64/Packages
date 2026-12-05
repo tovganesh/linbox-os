@@ -85,7 +85,7 @@ Description: Linbox OS default edition: KDE Plasma 6 on Wayland
  package. The file manager (Dolphin) is part of Plasma itself.
 
 Package: linbox-desktop-settings
-Version: 0.1.0
+Version: 0.1.1
 Architecture: all
 Maintainer: Linbox OS Developers <os@linbox.in>
 Installed-Size: 33
@@ -93,11 +93,11 @@ Depends: xserver-xephyr, desktop-base, linbox-branding, sddm-theme-debian-breeze
 Homepage: https://github.com/tovganesh/linbox-os
 Priority: optional
 Section: kde
-Filename: pool/main/l/linbox-desktop-settings/linbox-desktop-settings_0.1.0_all.deb
-Size: 4832
-SHA256: 16aa4f07b13c503d1acbaa4e4844a50a6dd3053caf7aefefcc6d578b5ba52aad
-SHA1: d211a25e8f0c49911ea5e66ca9a2516df3aec53c
-MD5sum: d0cfe61c14d6aca96e418403b0be39a5
+Filename: pool/main/l/linbox-desktop-settings/linbox-desktop-settings_0.1.1_all.deb
+Size: 4932
+SHA256: 40169903cb2a3ed3f08b89eb0fe13843abb2922741eadd708a6bcdaa0ce2650b
+SHA1: 5800cf75909b139f572804f3dc81a3fe5ae39f43
+MD5sum: 03edff406bec880c5d053b9a8de4572d
 Description: Linbox OS defaults for the KDE Plasma desktop
  System-wide Plasma defaults for Linbox OS (first pass):
  .
@@ -116,7 +116,7 @@ Description: Linbox OS defaults for the KDE Plasma desktop
  $HOME always win, and this package never changes files in $HOME.
 
 Package: linbox-installer-config
-Version: 0.1.0
+Version: 0.2.0
 Architecture: all
 Maintainer: Linbox OS Developers <os@linbox.in>
 Installed-Size: 60
@@ -125,11 +125,11 @@ Conflicts: calamares-settings-debian
 Homepage: https://github.com/tovganesh/linbox-os
 Priority: optional
 Section: admin
-Filename: pool/main/l/linbox-installer-config/linbox-installer-config_0.1.0_all.deb
-Size: 8872
-SHA256: ba15416d18caf88f25106d8fa7060e9e947ab202f58c1e1d4329f5856fc65ef7
-SHA1: fc065389056701dbc2857f418d9421a1f31cccb5
-MD5sum: 8ea2254cadf1b9e965d9f59ed20dc6e8
+Filename: pool/main/l/linbox-installer-config/linbox-installer-config_0.2.0_all.deb
+Size: 9172
+SHA256: 56bfd1fd67bf0c383001091911126273154dd1d37a62d40dd7e480c2f3a87bef
+SHA1: 55a29a381b76b0ed7bce6b8873d93a7f8240c75b
+MD5sum: d017ba1dd6c3ba0bdabc42ebcb485433
 Description: Linbox OS installer settings for Calamares (live media only)
  Configures the Calamares installer on the Linbox OS live image: the
  installation steps, partitioning defaults (ext4, no swap partition), APT

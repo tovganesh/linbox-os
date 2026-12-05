@@ -1,19 +1,19 @@
 Origin: Linbox
 Label: Linbox
 Codename: trixie-testing
-Date: Fri, 04 Dec 2026 14:51:38 UTC
+Date: Sat, 05 Dec 2026 04:51:05 UTC
 Architectures: amd64
 Components: main
 Description: Linbox OS 1 (Debian 13 trixie) - testing channel
 MD5Sum:
- 0a3e64d93933924ae096025d6b291844 9610 main/binary-amd64/Packages
- f77e5c44cbc6a2622d3d5a9c18ad16ab 3652 main/binary-amd64/Packages.gz
+ 8d4bc496ca3e0fd9790fb1c2a7d6171d 9610 main/binary-amd64/Packages
+ 61c44dc90d8fa1e7d9940190f6eb4680 3666 main/binary-amd64/Packages.gz
  0d530ea148f2fc4ecc878064e0777251 127 main/binary-amd64/Release
 SHA1:
- 12930ba5747709d7ff2d8f680bd6fa81943ff6ed 9610 main/binary-amd64/Packages
- 4425a1b0752a944f43affc2361ebd3ab7d564e0a 3652 main/binary-amd64/Packages.gz
+ cfe281f0027203bc07eafe2c81b15ee24b8fc486 9610 main/binary-amd64/Packages
+ a3bea1a8acd2329603a234683b2188c9a3c1f6fc 3666 main/binary-amd64/Packages.gz
  6ef741869345bfe622439e98563002cf3cf8eada 127 main/binary-amd64/Release
 SHA256:
- 813c596fc15508de94798a3dbd3d89ae44979ea3c1721aa590ae7384bb21570a 9610 main/binary-amd64/Packages
- 40c23d61582f7dd4c07aebd04e770c2803be3ad1541db85097e30111ebafdc85 3652 main/binary-amd64/Packages.gz
+ 074e98db4f16c0926d92d00c7bc07aa9b7d1ce89944a4ce8f743493801de8dae 9610 main/binary-amd64/Packages
+ f4f5d46372abb23bed32c3100414188fc3cc9868273042f3ea2ece04dd1ebc8f 3666 main/binary-amd64/Packages.gz
  31d51555933bd2eb3b10a302bab4c8bf2f74006879f754febf475fde37d6cc5f 127 main/binary-amd64/Release
