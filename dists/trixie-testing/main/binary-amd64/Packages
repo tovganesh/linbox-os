@@ -66,20 +66,20 @@ Description: Linbox OS artwork and console branding
  anything else.
 
 Package: linbox-desktop
-Version: 0.3.0
+Version: 0.4.0
 Architecture: all
 Maintainer: Linbox OS Developers <os@linbox.in>
 Installed-Size: 8
 Depends: xserver-xephyr, linbox-base, linbox-branding, linbox-desktop-settings, linbox-system, kde-plasma-desktop, plasma-workspace, kwin-wayland, xwayland, dolphin, sddm
-Recommends: konsole, firefox-esr
+Recommends: konsole, firefox-esr, linbox-developer-setup
 Homepage: https://github.com/tovganesh/linbox-os
 Priority: optional
 Section: metapackages
-Filename: pool/main/l/linbox-desktop/linbox-desktop_0.3.0_all.deb
-Size: 2168
-SHA256: 357d14c6ab244841323500015e8149a56d72142952671e68bb0dd4cd94e17c37
-SHA1: 6c8420e07906a2482dc518bb2166c9c74b8c8ea7
-MD5sum: d65ccb70698561a7c0d40ced3dd40273
+Filename: pool/main/l/linbox-desktop/linbox-desktop_0.4.0_all.deb
+Size: 2216
+SHA256: 1256d78c3a56bd2ef90661f13c62bbdc8a9981fc414a6482a2a10c9a6ce3fba1
+SHA1: 5f8e9c9c6caddec30f617cf540f7e05df7b79030
+MD5sum: ffa9ba9a2b6236c7654ff574a8875cfb
 Description: Linbox OS default edition: KDE Plasma 6 on Wayland
  Installing this package gives a Debian 13 system the Linbox OS default
  desktop: the Linbox base system and a curated KDE Plasma 6 session that
@@ -91,9 +91,9 @@ Description: Linbox OS default edition: KDE Plasma 6 on Wayland
  picks it instead of Xorg).
  The Linbox OS image installs no Xorg server or X11 session.
  .
- The terminal (Konsole) and web browser (Firefox ESR) are recommended
- rather than required, so they can be removed without removing this
- package. The file manager (Dolphin) is part of Plasma itself.
+ The terminal (Konsole), web browser (Firefox ESR) and Developer Setup
+ are recommended rather than required, so they can be removed without
+ removing this package. The file manager (Dolphin) is part of Plasma itself.
 
 Package: linbox-desktop-settings
 Version: 0.1.1
@@ -127,19 +127,19 @@ Description: Linbox OS defaults for the KDE Plasma desktop
  $HOME always win, and this package never changes files in $HOME.
 
 Package: linbox-developer
-Version: 0.1.0
+Version: 0.2.0
 Architecture: all
 Maintainer: Linbox OS Developers <os@linbox.in>
-Installed-Size: 96
+Installed-Size: 101
 Depends: python3 (>= 3.11), pkexec, apt (>= 3.0), ca-certificates
 Homepage: https://github.com/tovganesh/linbox-os
 Priority: optional
 Section: devel
-Filename: pool/main/l/linbox-developer/linbox-developer_0.1.0_all.deb
-Size: 22364
-SHA256: 5ea721e5afc5e887d02240c427a19a1fe9eb5b2037c1ebee98cfcecd7eecffa4
-SHA1: 24ffc0e20153e442b722bb9bea1ba55bb6fffce5
-MD5sum: 9b7eb63e80a85747e3e8f48d0ee2c877
+Filename: pool/main/l/linbox-developer/linbox-developer_0.2.0_all.deb
+Size: 24248
+SHA256: 9ef59bed47639b7eb2ba5b89e2eb46e28ee617786519ba601b5228b1abebb45b
+SHA1: 052e123b3a24812133f6af53a619e29d04bf1ea4
+MD5sum: ea376f36740722e36fa6bbd3901230eb
 Description: Linbox OS Developer Setup profiles
  The linbox-developer command installs ready-made developer setups on Linbox
  OS, and undoes them:
@@ -154,6 +154,33 @@ Description: Linbox OS Developer Setup profiles
  downloads are fixed versions checked against their SHA-256 and unpacked in
  the user's home. Visual Studio Code is an option, with its telemetry turned
  off.
+
+Package: linbox-developer-setup
+Source: linbox-developer
+Version: 0.2.0
+Architecture: all
+Maintainer: Linbox OS Developers <os@linbox.in>
+Installed-Size: 46
+Depends: linbox-developer (= 0.2.0), python3 (>= 3.11), python3-pyside6.qtwidgets
+Recommends: polkit-kde-agent-1 | polkit-1-auth-agent
+Homepage: https://github.com/tovganesh/linbox-os
+Priority: optional
+Section: devel
+Filename: pool/main/l/linbox-developer/linbox-developer-setup_0.2.0_all.deb
+Size: 10744
+SHA256: 6746230a2a8f8c66a328cb710000e8572644c9e616aa0d181b8f0a180f804e1a
+SHA1: 067024b4c429c3e6814e6c6ea55eb8a5e615c26f
+MD5sum: 893c2110cc14e18669f2314e3847e7d5
+Description: Linbox OS Developer Setup app
+ Developer Setup is the desktop app for the linbox-developer profiles (web,
+ Python, Android and Flutter development, with Visual Studio Code as an
+ option). It shows every step of a profile (what it installs, where it comes
+ from, any license, and how it is undone), installs and uninstalls profiles
+ with progress, explains a failed step and retries from it.
+ .
+ It runs the linbox-developer command for all of this; licenses are accepted
+ in their own dialog, and steps that need root ask for the administrator
+ password through the desktop's polkit agent.
 
 Package: linbox-installer-config
 Version: 0.2.0
