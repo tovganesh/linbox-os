@@ -1,0 +1,15 @@
+// Linbox OS: unattended-upgrades installs Debian security updates only.
+//
+// Debian's 50unattended-upgrades also allows Debian point-release updates
+// (label=Debian). On Linbox OS those come with "linbox update", which checks
+// the system first and shows what will change. This file clears Debian's list
+// and allows only the security archive.
+//
+// To change it, add a later file (e.g. 52local-unattended-upgrades) that sets
+// Unattended-Upgrade::Origins-Pattern; to turn automatic updates off, run
+// "dpkg-reconfigure unattended-upgrades".
+#clear Unattended-Upgrade::Origins-Pattern;
+Unattended-Upgrade::Origins-Pattern {
+	"origin=Debian,codename=${distro_codename}-security,label=Debian-Security";
+	"origin=Debian,codename=${distro_codename},label=Debian-Security";
+};

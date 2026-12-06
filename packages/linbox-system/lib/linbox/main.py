@@ -1,24 +1,25 @@
 """Command-line entry point for `linbox`.
 
-Exit codes: 0 success; 1 `doctor` found a failure; 2 usage error;
-3 the command is planned but not implemented yet.
+Exit codes: 0 success; 1 `doctor` found a failure, or an update or migration failed;
+2 usage error; 3 the command is planned but not implemented yet; 4 stopped before
+changing anything (needs root, a pre-flight check failed, or the user said no).
 """
 import argparse
 import json
 import sys
 
-from . import __version__, doctor, version
+from . import __version__, doctor, migrate, update, version
 from .env import Env
 
 # Commands from the architecture (docs/architecture.md section 5) that do not exist yet.
 # They fail loudly instead of pretending to work.
 PLANNED = {
-    "update": "M3",
     "recovery": "M3",
     "support": "M3",
     "hardware": "M4",
 }
-EXIT_DOCTOR_FAIL, EXIT_USAGE, EXIT_NOT_IMPLEMENTED = 1, 2, 3
+EXIT_FAILED, EXIT_USAGE, EXIT_NOT_IMPLEMENTED, EXIT_STOPPED = 1, 2, 3, 4
+EXIT_DOCTOR_FAIL = EXIT_FAILED
 
 
 def parser():
@@ -31,9 +32,55 @@ def parser():
     d = sub.add_parser("doctor", help="check system health (read-only)")
     d.add_argument("--json", action="store_true", help="machine-readable output")
     d.add_argument("--offline", action="store_true", help="skip the network check")
+    u = sub.add_parser("update", help="update the system safely (apt, with checks before and after)")
+    u.add_argument("--check", action="store_true", help="only run the pre-flight checks and show what is pending")
+    u.add_argument("--yes", action="store_true", help="do not ask; never approves removing packages")
+    u.add_argument("--json", action="store_true", help="machine-readable output (with --check)")
+    m = sub.add_parser("migrate", help="run pending configuration migrations")
+    m.add_argument("--system", action="store_true", help="system migrations (as root) instead of your own")
+    m.add_argument("--list", action="store_true", help="only show the migrations and their state")
+    m.add_argument("--json", action="store_true", help="machine-readable output (with --list)")
     for name, milestone in PLANNED.items():
         sub.add_parser(name, help="not implemented yet (planned for milestone %s)" % milestone)
     return p
+
+
+def cmd_update(env, args, p):
+    if args.json and not args.check:
+        p.error("update --json needs --check")
+    if args.check:
+        results, plan, err, status = update.check(env)
+        if args.json:
+            print(json.dumps(update.report(results, plan, err), indent=2))
+        else:
+            print(update.render_check(results, plan, err))
+        return status
+    return update.run(env, yes=args.yes, out=lambda s: print(s, flush=True))
+
+
+def cmd_migrate(env, args, p):
+    scope = "system" if args.system else "user"
+    if args.json and not args.list:
+        p.error("migrate --json needs --list")
+    if args.list:
+        st = migrate.status(env, scope)
+        if args.json:
+            print(json.dumps(st, indent=2))
+        else:
+            print("%s migrations%s:" % (scope.capitalize(), " (first run: existing ones will be recorded, "
+                                        "not run)" if st["first_run"] else ""))
+            for row in st["migrations"]:
+                print("    %-8s %s" % (row["state"], row["id"]))
+            if not st["migrations"]:
+                print("    none")
+            for prob in st["problems"]:
+                print("    ignored  %s" % prob)
+        return 0
+    if scope == "system" and not env.is_root():
+        print("linbox migrate --system must run as root", file=sys.stderr)
+        return EXIT_STOPPED
+    ran, failed, skipped = migrate.run(env, scope, out=lambda s: print(s, flush=True))
+    return EXIT_FAILED if failed else 0
 
 
 def main(argv=None):
@@ -51,10 +98,14 @@ def main(argv=None):
         info = version.collect(env)
         print(json.dumps(info, indent=2, sort_keys=True) if args.json else version.render(info))
         return 0
+    if args.command == "update":
+        return cmd_update(env, args, p)
+    if args.command == "migrate":
+        return cmd_migrate(env, args, p)
     results = doctor.run_all(env, offline=args.offline)
     if args.json:
         print(json.dumps({"linbox_doctor": 1, "summary": doctor.summary(results),
                           "checks": [r.as_dict() for r in results]}, indent=2))
     else:
         print(doctor.render(results))
-    return EXIT_DOCTOR_FAIL if any(r.status == "fail" for r in results) else 0
+    return EXIT_FAILED if any(r.status == "fail" for r in results) else 0

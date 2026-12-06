@@ -14,7 +14,11 @@
 #      /etc overrides win). linbox-branding selects the Linbox desktop-base theme and
 #      displaces /etc/issue; /etc/motd is Linbox's while it was Debian's unchanged text;
 #      hwclock is installed (the installer sets the hardware clock with it)
+#      unattended-upgrades is on, for Debian security updates only
 #   4. `linbox version` and `linbox doctor` report this system accurately
+#   4b. `linbox update` needs root, stops on a failed pre-flight check, and upgrades
+#      everything; migrations run once each (after a first-run baseline), system ones
+#      as root and user ones as the user, with backups
 #   5. reinstalling keeps the diversion; removing restores Debian's os-release, issue
 #      files, motd and theme exactly; an admin's own /etc/motd is never touched
 #   6. linbox-desktop-settings (installed with Plasma's SDDM theme, without Recommends):
@@ -26,6 +30,8 @@
 #   8. linbox-installer-config: every Calamares config parses and every step exists,
 #      GRUB stays in /EFI/debian, the partition and swap defaults, branding without log
 #      upload; the helpers write deb822 Debian sources with non-free-firmware
+#   9. purging linbox-system removes the system migration state and its units, and
+#      leaves users' migration state alone
 set -euo pipefail
 
 SRC=$(cd "$(dirname "$0")/../.." && pwd -P)
@@ -161,6 +167,16 @@ grep -qx 'compression-algorithm = zstd' /usr/lib/systemd/zram-generator.conf.d/5
 [ "$(zram_size 33000000 $'[zram0]\nzram-size = 2048')" = 2048MB ] || fail "an /etc override does not win"
 pass "zram: half the RAM up to 8 GiB, zstd; /etc overrides it"
 
+# unattended-upgrades: on (Debian's debconf default), and limited to the security archive.
+grep -q 'Unattended-Upgrade "1"' /etc/apt/apt.conf.d/20auto-upgrades || fail "unattended-upgrades is not enabled"
+mapfile -t origins < <(apt-config dump Unattended-Upgrade::Origins-Pattern |
+	sed -n 's/^Unattended-Upgrade::Origins-Pattern:: "\(.*\)";$/\1/p')
+[ "${#origins[@]}" -eq 2 ] || fail "unattended-upgrades origins: ${origins[*]}"
+for o in "${origins[@]}"; do
+	case $o in *label=Debian-Security) ;; *) fail "unattended-upgrades also takes $o" ;; esac
+done
+pass "unattended-upgrades is on, for Debian security updates only"
+
 echo "==> 4. linbox command"
 linbox --version
 linbox version
@@ -202,11 +218,85 @@ if [ "$rc" -ne 1 ] || [ "$(st repository)" != fail ]; then
 	fail "missing keyring not reported (rc=$rc)"
 fi
 set +e
-linbox update 2>/dev/null
+linbox hardware 2>/dev/null
 rc=$?
 set -e
 [ "$rc" -eq 3 ] || fail "unimplemented command exited $rc, expected 3"
 pass "doctor reports a missing keyring; unimplemented commands exit 3"
+
+echo "==> 4b. linbox update and linbox migrate"
+[ -L /etc/systemd/system/multi-user.target.wants/linbox-migrate.service ] || fail "linbox-migrate.service not enabled"
+[ -L /etc/systemd/user/default.target.wants/linbox-migrate-user.service ] || fail "user migration unit not enabled"
+useradd -m lbxuser
+set +e
+runuser -u lbxuser -- linbox update --yes >/dev/null 2>&1
+rc=$?
+set -e
+[ "$rc" -eq 4 ] || fail "linbox update as a user exited $rc, expected 4 (needs root)"
+# A failed pre-flight check stops the update before apt runs.
+mv /usr/share/keyrings/linbox-archive-keyring.asc "$T/key.asc"
+before=$(ls -l --time-style=+%s.%N /var/lib/apt/lists | md5sum)
+set +e
+linbox update --yes > "$T/update.log" 2>&1
+rc=$?
+set -e
+mv "$T/key.asc" /usr/share/keyrings/linbox-archive-keyring.asc
+[ "$rc" -eq 4 ] || fail "update with a broken repository exited $rc, expected 4"
+grep -q "Stopped before changing anything" "$T/update.log" || fail "no stop message: $(cat "$T/update.log")"
+[ "$(ls -l --time-style=+%s.%N /var/lib/apt/lists | md5sum)" = "$before" ] || fail "apt ran despite the failed check"
+pass "linbox update needs root, and a failed pre-flight check stops it before apt runs"
+
+# A system migration that exists before the first run is recorded, not run.
+mig=/usr/lib/linbox/migrations/system/linbox-test
+mkdir -p "$mig"
+logging_migration() { # FILE: a migration that logs its id
+	cat > "$1" <<'EOF'
+#!/bin/sh
+echo "$LINBOX_MIGRATION" >> /var/tmp/migrations.log
+EOF
+	chmod 755 "$1"
+}
+logging_migration "$mig/0001-first"
+linbox update --check --json > "$T/check.json" || true
+[ "$(jq -r '[.preflight[].check] | join(" ")' "$T/check.json")" = "repository packages disk power" ] ||
+	fail "update --check: $(cat "$T/check.json")"
+if [ "$(jq -r .blocked "$T/check.json")" = true ]; then
+	jq -c '.preflight[] | select(.status == "fail")' "$T/check.json"
+	fail "update --check reports a blocking problem in this container"
+fi
+linbox update --yes > "$T/update.log" 2>&1 || fail "linbox update failed: $(tail -20 "$T/update.log")"
+grep -qx "Done." "$T/update.log" || fail "update did not finish: $(tail -20 "$T/update.log")"
+left=$(apt-get -s -q full-upgrade | grep -c '^Inst' || true)
+[ "$left" -eq 0 ] || fail "$left upgrade(s) still pending after linbox update"
+grep -qP "^linbox-test/0001-first\t.* baseline$" /var/lib/linbox/migrations/applied || fail "first run did not record 0001"
+[ ! -e /var/tmp/migrations.log ] || fail "first run ran a migration"
+logging_migration "$mig/0002-second"
+linbox migrate --system
+linbox migrate --system
+[ "$(cat /var/tmp/migrations.log)" = linbox-test/0002-second ] || fail "system migrations ran: $(cat /var/tmp/migrations.log)"
+pass "linbox update upgrades everything; system migrations run once, after a baseline"
+
+# User migrations, with lib.sh backups.
+umig=/usr/lib/linbox/migrations/user/linbox-test
+mkdir -p "$umig"
+runuser -u lbxuser -- linbox migrate
+cat > "$umig/0001-edit" <<'EOF'
+#!/bin/sh
+set -e
+. /usr/lib/linbox/migrations/lib.sh
+linbox_backup "$HOME/.config/app.conf"
+echo new > "$HOME/.config/app.conf"
+EOF
+chmod 755 "$umig/0001-edit"
+runuser -u lbxuser -- sh -c 'mkdir -p ~/.config && echo old > ~/.config/app.conf'
+runuser -u lbxuser -- linbox migrate --list | grep -q "pending  linbox-test/0001-edit" || fail "migrate --list"
+runuser -u lbxuser -- linbox migrate
+st_dir=/home/lbxuser/.local/state/linbox/migrations
+[ "$(cat /home/lbxuser/.config/app.conf)" = new ] || fail "user migration did not run"
+[ "$(cat "$st_dir"/backups/linbox-test/0001-edit-*/home/lbxuser/.config/app.conf)" = old ] || fail "no backup"
+[ "$(stat -c %U "$st_dir/applied")" = lbxuser ] || fail "user state is not owned by the user"
+rm -r "$mig" "$umig" /var/tmp/migrations.log
+pass "user migrations run as the user, once, and back up what they change"
 
 echo "==> 5. Reinstall and remove"
 dpkg -i "$T"/debs/linbox-base_*.deb >/dev/null
@@ -364,5 +454,13 @@ grep -q "security.debian.org/debian-security/dists/trixie-security/InRelease" "$
 "$ic/usr/lib/linbox/installer/dpkg-unsafe-io" -u "$tgt"
 [ ! -e "$tgt/etc/dpkg/dpkg.cfg.d/linbox-installer-unsafe-io" ] || fail "dpkg-unsafe-io -u left its config"
 pass "installed system gets deb822 Debian sources with non-free-firmware; the Linbox source is kept"
+
+echo "==> 9. Purge linbox-system"
+apt-get purge -y -q linbox-system >/dev/null
+[ ! -e /var/lib/linbox ] || fail "purge left /var/lib/linbox"
+[ ! -e /etc/systemd/system/multi-user.target.wants/linbox-migrate.service ] || fail "purge left the boot unit enabled"
+[ ! -e /etc/systemd/user/default.target.wants/linbox-migrate-user.service ] || fail "purge left the user unit enabled"
+[ -e /home/lbxuser/.local/state/linbox/migrations/applied ] || fail "purge touched a user's migration state"
+pass "purge removes the system migration state and units, and leaves users' state alone"
 
 echo "All package tests passed."

@@ -61,7 +61,7 @@ IDs (D1…) and risk IDs (R1…) refer to [architecture.md](architecture.md).
   (PR #10), and the wrap-up PR that closed M2 fixed what it turned up
   (`hwclock` for the installer's hardware-clock step, a Linbox `/etc/motd`).
 
-## M3 — Developer experience (Phase 3)
+## M3 — Developer experience (Phase 3) — in progress
 
 - Developer Setup app and the four profiles, with progress, failure reporting,
   retry and uninstall notes.
@@ -69,6 +69,9 @@ IDs (D1…) and risk IDs (R1…) refer to [architecture.md](architecture.md).
   Android Studio + emulator, JetBrains IDEs, VS Code, Flutter.
 - `linbox update` (pre-flight checks plus migrations), `linbox recovery` docs
   and helpers, a fuller `linbox doctor`.
+  Done: `linbox update` and `linbox migrate` (the migration framework, with a
+  boot unit and a per-user login unit), and unattended-upgrades for Debian
+  security updates only.
 - **Exit:** each profile installs and uninstalls cleanly in a fresh VM, and a
   failure-injection test shows errors and lets the user retry.
 

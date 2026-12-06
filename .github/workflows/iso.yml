@@ -32,6 +32,8 @@ jobs:
           git ls-files -z build packages tests tools |
             xargs -0 grep -lE '^#!/bin/(ba)?sh' |
             tee /dev/stderr | xargs shellcheck -x
+          # Sourced, so it has no shebang.
+          shellcheck -s sh packages/linbox-system/lib/migrations/lib.sh
       - name: python syntax
         run: python3 -m py_compile tests/vm/boot-test.py tests/vm/install-test.py tests/vm/vmlib.py tools/dep-closure.py packages/linbox-system/lib/linbox/*.py packages/linbox-system/bin/linbox packages/linbox-system/tests/*.py tests/packages/check-calamares-config.py
 

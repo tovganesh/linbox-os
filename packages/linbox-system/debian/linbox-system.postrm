@@ -1,0 +1,13 @@
+#!/bin/sh
+# Purge removes the record of the system migrations that have run. Users' own
+# records in their home directories are not touched.
+set -e
+
+if [ "$1" = purge ]; then
+	rm -rf /var/lib/linbox/migrations
+	rmdir /var/lib/linbox 2>/dev/null || true
+fi
+
+#DEBHELPER#
+
+exit 0

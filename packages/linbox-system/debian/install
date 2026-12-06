@@ -1,2 +1,5 @@
 bin/linbox usr/bin/
 lib/linbox/*.py usr/lib/linbox-system/linbox/
+lib/migrations/lib.sh usr/lib/linbox/migrations/
+systemd/linbox-migrate.service usr/lib/systemd/system/
+systemd/linbox-migrate-user.service usr/lib/systemd/user/

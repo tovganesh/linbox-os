@@ -164,6 +164,14 @@ def main():
         check("branding: Linbox login message; hwclock present",
               [ln.strip() for ln in out.strip().splitlines()] == ["motd-linbox", "hwclock"],
               out.replace("\n", " | "))
+        # linbox-system: the boot unit and this login's user unit recorded their first run.
+        rc, out = ser.run("systemctl show -p Result --value linbox-migrate.service; "
+                          "systemctl --user show -p Result --value linbox-migrate-user.service; "
+                          "test -e /var/lib/linbox/migrations/applied && echo system-state; "
+                          "test -e ~/.local/state/linbox/migrations/applied && echo user-state")
+        check("migrations ran at boot and at login",
+              [ln.strip() for ln in out.strip().splitlines()] == ["success", "success", "system-state", "user-state"],
+              out.replace("\n", " | "))
 
         # linbox-desktop-settings: SDDM's default theme (debian-theme) is Linbox's, and Plasma
         # reads the About logo and Konsole's default profile from the /etc/xdg defaults.
