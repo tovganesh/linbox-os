@@ -126,6 +126,35 @@ Description: Linbox OS defaults for the KDE Plasma desktop
  Settings in /etc/xdg are defaults only: a user's own settings in
  $HOME always win, and this package never changes files in $HOME.
 
+Package: linbox-developer
+Version: 0.1.0
+Architecture: all
+Maintainer: Linbox OS Developers <os@linbox.in>
+Installed-Size: 96
+Depends: python3 (>= 3.11), pkexec, apt (>= 3.0), ca-certificates
+Homepage: https://github.com/tovganesh/linbox-os
+Priority: optional
+Section: devel
+Filename: pool/main/l/linbox-developer/linbox-developer_0.1.0_all.deb
+Size: 22364
+SHA256: 5ea721e5afc5e887d02240c427a19a1fe9eb5b2037c1ebee98cfcecd7eecffa4
+SHA1: 24ffc0e20153e442b722bb9bea1ba55bb6fffce5
+MD5sum: 9b7eb63e80a85747e3e8f48d0ee2c877
+Description: Linbox OS Developer Setup profiles
+ The linbox-developer command installs ready-made developer setups on Linbox
+ OS, and undoes them:
+  * web: git, build tools, and Node.js LTS through fnm;
+  * python: Python headers and build tools, and uv;
+  * android: OpenJDK 21 and Android Studio;
+  * flutter: the Flutter SDK and its Linux desktop build dependencies.
+ .
+ Each profile is a declarative list of steps that say what they install,
+ where it comes from and how it is undone. Debian packages and vendor APT
+ repositories are installed through a small root helper run with pkexec;
+ downloads are fixed versions checked against their SHA-256 and unpacked in
+ the user's home. Visual Studio Code is an option, with its telemetry turned
+ off.
+
 Package: linbox-installer-config
 Version: 0.2.0
 Architecture: all
