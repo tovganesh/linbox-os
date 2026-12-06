@@ -1,4 +1,4 @@
-.TH LINBOX 1 "December 2026" "linbox-system 0.1.0" "Linbox OS"
+.TH LINBOX 1 "December 2026" "linbox-system 0.2.0" "Linbox OS"
 .SH NAME
 linbox \- Linbox OS system tool
 .SH SYNOPSIS
@@ -9,11 +9,26 @@ linbox \- Linbox OS system tool
 .RB [ \-\-json ]
 .RB [ \-\-offline ]
 .br
+.B linbox update
+.RB [ \-\-yes ]
+.br
+.B linbox update \-\-check
+.RB [ \-\-json ]
+.br
+.B linbox migrate
+.RB [ \-\-system ]
+.RB [ \-\-list " [" \-\-json ]]
+.br
 .B linbox
 .RB [ \-\-version | \-\-help ]
 .SH DESCRIPTION
 .B linbox
-reports on a Linbox OS system. It needs no root privileges and changes nothing.
+reports on a Linbox OS system and keeps it up to date.
+.BR version ,
+.B doctor
+and
+.B update \-\-check
+need no root privileges and change nothing.
 .SH COMMANDS
 .TP
 .B version
@@ -44,10 +59,96 @@ the age of the downloaded package index; the dpkg database and held packages;
 free space on /, /var, /home, /boot and /boot/efi (where mounted separately);
 memory and swap; failed systemd units; network access to the repository; and
 the Secure Boot state.
+.TP
+.B update
+Update the system (as root). It runs these steps and stops at the first problem:
+.RS
+.IP 1. 4
+Pre-flight checks. Any of these stops the update before anything changes: the
+Linbox repository is missing or its keyring is gone; dpkg reports broken or
+half-installed packages; /, /var, /boot or /boot/efi is nearly full (the
+doctor limits); the computer runs on a battery below 30%.
+Held packages, low space on /home and a battery above 30% are warnings.
+.IP 2. 4
+.BR "apt-get update" ;
+any download error stops the update.
+.IP 3. 4
+A simulated
+.B apt-get full-upgrade
+gives the plan, which is shown: upgrades, new packages and removals.
+Without
+.BR \-\-yes ,
+it asks before continuing. If the plan removes packages, it continues only when
+you type
+.BR yes ;
+.B \-\-yes
+never approves removals.
+.IP 4. 4
+.BR "apt-get full-upgrade" .
+With
+.BR \-\-yes ,
+dpkg asks nothing and keeps locally changed configuration files (the
+packaged version is saved next to them as
+.IR .dpkg\-dist );
+without it, dpkg may ask.
+.IP 5. 4
+The dpkg database is checked again, system migrations run, and a restart is
+suggested when a new kernel was installed.
+.RE
+.IP
+Nothing is cleaned up automatically:
+.B linbox update
+never runs
+.B apt autoremove
+or
+.BR "apt clean" .
+Debian security updates are also installed automatically, by
+.BR unattended\-upgrades .
+.TP
+.B update \-\-check
+Run the pre-flight checks and show what an update would change, from the
+package index as last downloaded. Changes nothing and needs no root.
+.TP
+.B migrate
+Run the configuration migrations that have not run yet: your own, or with
+.B \-\-system
+(as root) the system ones.
+.B linbox-migrate.service
+runs the system migrations at boot,
+.B linbox update
+runs them after an update, and the user unit
+.B linbox-migrate-user.service
+runs each user's migrations when they log in, so this is rarely needed by hand.
+.B \-\-list
+shows each migration and whether it has run, and changes nothing.
+.SH MIGRATIONS
+A migration is an executable file
+.IR /usr/lib/linbox/migrations/ { system , user } /PACKAGE/NNNN\-name ,
+shipped by a Linbox package to change existing configuration when a default
+changes. Migrations run once each, in number order within a package, as root
+(system) or as the user (user). A migration that fails is not recorded and is
+retried next time; the later migrations of the same package wait for it.
+Migrations must be idempotent and must never delete user data.
+.PP
+Each run gets the environment variables
+.B LINBOX_MIGRATION
+(its id) and
+.BR LINBOX_BACKUP_DIR ,
+an empty directory for copies of the files it changes;
+.I /usr/lib/linbox/migrations/lib.sh
+provides
+.BR linbox_backup " FILE..."
+to copy them there. Backup directories that stay empty are removed.
+.PP
+The first run on a system, or for a user, records the migrations that exist
+as done without running them: a fresh install or a new user already has the
+current defaults.
 .SH OPTIONS
 .TP
 .B \-\-json
-Print machine-readable JSON instead of text.
+Print machine-readable JSON instead of text (version, doctor,
+.BR "update \-\-check" ,
+.BR "migrate \-\-list" ).
 .TP
 .B \-\-offline
 (doctor) Skip the network check. Without it, doctor resolves
@@ -56,23 +157,48 @@ and makes one HTTPS request for the repository's InRelease file, the same
 request
 .B apt update
 makes. Nothing is sent about the system.
+.TP
+.B \-\-yes
+(update) Do not ask before upgrading. Never approves removing packages.
 .SH EXIT STATUS
 .TP
 .B 0
-Success. For doctor: no check failed (warnings are allowed).
+Success. For doctor: no check failed (warnings are allowed). For
+.BR "update \-\-check" :
+an update would not be blocked.
 .TP
 .B 1
-doctor found at least one failed check.
+doctor found at least one failed check, or an update or migration failed.
 .TP
 .B 2
 Usage error.
 .TP
 .B 3
 The command is planned but not implemented yet
-.RB ( update ", " recovery ", " support ", " hardware ).
+.RB ( recovery ", " support ", " hardware ).
+.TP
+.B 4
+Stopped before changing anything: root privileges are needed, a pre-flight
+check failed, the plan removes packages and
+.B \-\-yes
+was given, or you did not confirm.
 .SH FILES
+.TP
 .I /usr/share/linbox/build-info.json
+The image the system was installed from.
+.TP
+.I /usr/lib/linbox/migrations/
+Migrations shipped by packages.
+.TP
+.I /var/lib/linbox/migrations/applied
+System migrations that have run.
+.TP
+.I ~/.local/state/linbox/migrations/applied
+Your migrations that have run (under
+.B $XDG_STATE_HOME
+if it is set).
 .SH SEE ALSO
-.BR apt (8),
+.BR apt\-get (8),
+.BR unattended\-upgrade (8),
 .BR systemctl (1),
-.BR os-release (5)
+.BR os\-release (5)

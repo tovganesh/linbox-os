@@ -1,0 +1,12 @@
+[Unit]
+Description=Linbox OS settings migrations for this user
+Documentation=man:linbox(1)
+Before=graphical-session-pre.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/linbox migrate
+TimeoutStartSec=15min
+
+[Install]
+WantedBy=default.target

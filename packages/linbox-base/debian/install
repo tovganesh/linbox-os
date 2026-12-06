@@ -1,3 +1,4 @@
 files/os-release usr/lib/
 files/grub-linbox.cfg etc/default/grub.d/
 files/zram-generator.conf.d/50-linbox.conf usr/lib/systemd/zram-generator.conf.d/
+files/51linbox-unattended-upgrades etc/apt/apt.conf.d/

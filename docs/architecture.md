@@ -138,8 +138,8 @@ All packages are Debian-native, built with `debhelper`, and live under
 |---|---|---|
 | `linbox-keyring` | data | Archive signing key(s) in `/usr/share/keyrings/`. |
 | `linbox-repository` | config | deb822 `/etc/apt/sources.list.d/linbox.sources` with `Signed-By`, channel selection. |
-| `linbox-base` | meta + config | Depends: keyring, repository, `linbox-system`; OS identity (D7); system defaults (zram swap, `hwclock` from `util-linux-extra`; see [system-modifications.md](system-modifications.md)). `non-free-firmware` in the installed APT sources is set by the installer config (`linbox-installer-config`); `fstrim.timer` is already enabled by Debian. Shared by all editions. |
-| `linbox-system` | app | The `linbox` CLI (version, doctor, hardware, update, recovery, support) and the config-migration framework. |
+| `linbox-base` | meta + config | Depends: keyring, repository, `linbox-system`; OS identity (D7); system defaults (zram swap, `hwclock` from `util-linux-extra`, unattended-upgrades for Debian security updates only; see [system-modifications.md](system-modifications.md)). `non-free-firmware` in the installed APT sources is set by the installer config (`linbox-installer-config`); `fstrim.timer` is already enabled by Debian. Shared by all editions. |
+| `linbox-system` | app | The `linbox` CLI (version, doctor, update and migrate so far; hardware, recovery, support later) and the config-migration framework (`/usr/lib/linbox/migrations`, a boot unit and a per-user login unit). |
 | `linbox-branding` | data | Desktop-neutral artwork, generated at build time from [`art/make-art.py`](../packages/linbox-branding/art/make-art.py) (SVG, GRUB PNGs via `rsvg-convert`): wallpaper, lock screen, login and GRUB backgrounds as a desktop-base theme (`desktop-theme` alternative, priority 60), the Linbox icon, the console `/etc/issue`, and `/etc/motd` (only while it is Debian's unchanged text). Later: colour scheme, fonts, Plymouth. |
 | `linbox-desktop-settings` | config | *(Plasma, per D3)* System-wide Plasma defaults. First pass: the Linbox logo on the About page (`/etc/xdg/kcm-about-distrorc`, displaced), an SDDM login theme built on Debian's Breeze theme (`sddm-debian-theme` alternative, priority 70), and a default Konsole profile. Later: a Linbox Global Theme and `/etc/xdg` defaults for kdeglobals, kwinrc, the panel layout and shortcuts. |
 | `linbox-desktop` | meta | Default edition. Depends: `linbox-base`, `linbox-system`, a curated Plasma subset (`kde-plasma-desktop`, not `task-kde-desktop`), `kwin-wayland`, Xwayland, SDDM with `xserver-xephyr` (R10); Recommends: Konsole, Firefox ESR. `linbox-branding` and `linbox-desktop-settings`. It does not conflict with Xorg: removing a meta-package and running `apt autoremove` would remove the whole desktop. The image excludes Xorg in its package list instead, and a build hook checks it. |
@@ -154,10 +154,14 @@ All packages are Debian-native, built with `debhelper`, and live under
    `/etc/xdg` (both Plasma and Xfce honour `XDG_CONFIG_DIRS`). User settings
    in `~/.config` always win and are never touched by package upgrades.
 2. **Migrations are explicit and versioned.** When a default must change for
-   existing users, `linbox-system` ships a numbered migration. It runs per user
-   at login, is idempotent, records its state in
-   `~/.local/state/linbox/migrations`, backs up any file it changes, and never
-   deletes user data.
+   existing users, the package ships a numbered migration in
+   `/usr/lib/linbox/migrations/{system,user}/<package>/NNNN-name`. User
+   migrations run per user at login (a systemd user unit), system ones at boot
+   and after `linbox update`. Each runs once, is idempotent, backs up any file
+   it changes, and never deletes user data; the state is in
+   `~/.local/state/linbox/migrations` and `/var/lib/linbox/migrations`. The
+   first run for a system or user only records what exists: fresh installs
+   and new users already have the current defaults. Contract: linbox(1).
 3. **conffile hygiene.** Files under `/etc` are dpkg conffiles. Local admin
    edits trigger dpkg's prompt and are never silently overwritten. Files owned
    by other packages are changed only through `dpkg-divert`, documented in
@@ -228,6 +232,9 @@ manifest.
   - Downloads are verified. There is no `curl | sudo bash`.
 - **Updates:** `linbox update` wraps apt with pre-flight checks (disk, repo
   health, held/broken packages, AC power) and a post-update migration run.
+  It shows the plan first, and a package is removed only when the user types
+  "yes" (`--yes` never approves removals). `linbox update --check` changes
+  nothing. Implemented in M3; see linbox(1).
   Debian's `unattended-upgrades` is enabled for security updates only. There
   is no automatic destructive cleanup.
 

@@ -1,3 +1,17 @@
+linbox-system (0.2.0) trixie-testing; urgency=medium
+
+  * linbox update: apt update and full-upgrade with pre-flight checks
+    (repository, broken packages, disk space, battery), a plan shown before
+    anything changes, no removals without the user typing "yes", and a
+    post-update check and migration run. --check shows the checks and the
+    pending upgrade without changing anything.
+  * linbox migrate: numbered, run-once configuration migrations from
+    /usr/lib/linbox/migrations, system ones at boot (linbox-migrate.service)
+    and after linbox update, user ones at login (a systemd user unit).
+  * Exit status 4: stopped before changing anything.
+
+ -- Linbox OS Developers <os@linbox.in>  Sun, 06 Dec 2026 12:00:00 +0000
+
 linbox-system (0.1.0) trixie-testing; urgency=medium
 
   * Initial release (Milestone M2): linbox version and a read-only

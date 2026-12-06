@@ -258,6 +258,16 @@ def main():
         rc, o = ser.run("cmp /etc/motd /usr/share/linbox-branding/motd && echo motd-linbox; test -x /usr/sbin/hwclock && echo hwclock")
         check("installed: Linbox login message, hwclock present", lines(o) == ["motd-linbox", "hwclock"],
               o.replace("\n", " | "))
+        # linbox-system: the boot unit and this login's user unit recorded their first
+        # (baseline) migration run; an update would not be blocked; security updates only.
+        rc, o = ser.run("systemctl show -p Result --value linbox-migrate.service; "
+                        "systemctl --user show -p Result --value linbox-migrate-user.service; "
+                        "test -e /var/lib/linbox/migrations/applied && echo system-state; "
+                        "test -e ~/.local/state/linbox/migrations/applied && echo user-state; "
+                        "linbox update --check --json | python3 -c 'import json,sys; print(json.load(sys.stdin)[\"blocked\"])'; "
+                        "apt-config dump Unattended-Upgrade::Origins-Pattern | grep -c 'Pattern:: .*label=Debian-Security'")
+        check("installed: migrations ran at boot and login; update not blocked; security updates only",
+              lines(o) == ["success", "success", "system-state", "user-state", "False", "2"], o.replace("\n", " | "))
         rc, o = ser.run("readlink -e /usr/share/sddm/themes/debian-theme")
         check("installed: SDDM uses the Linbox theme", o == "/usr/share/sddm/themes/linbox", o)
         # The login screen fades its controls after a minute without input, and only

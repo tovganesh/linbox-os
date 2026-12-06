@@ -7,7 +7,8 @@
 [`packages/test-packages`](packages/test-packages) runs in the pinned build
 container:
 
-- builds every package; `linbox-system` runs its unit tests
+- builds every package; `linbox-system` runs its unit tests (doctor, update
+  planning and confirmation, migrations)
   (`packages/linbox-system/tests/`) during the build
 - checks that every version already on `apt.linbox.in` is rebuilt byte for
   byte (one version, one binary)
@@ -22,8 +23,14 @@ container:
   - zram is sized as documented (half the RAM, at most 8 GiB, zstd), using
     zram-generator's test mode with a fake `/proc/meminfo`, and an `/etc`
     override wins
+  - unattended-upgrades is on, for Debian security updates only
 - checks `linbox version` and `linbox doctor` against dpkg, `/proc` and a
   deliberately broken keyring
+- runs `linbox update` for real: it refuses without root, stops before apt
+  runs when a pre-flight check fails, and otherwise leaves nothing to upgrade;
+  test migrations show that a first run only records them, that later ones
+  run once (system ones as root, user ones as the user), and that
+  `linbox_backup` keeps a copy of what a migration changes
 - reinstalls, removes and purges the packages, and checks that Debian's
   `os-release`, `/etc/issue`, `/etc/motd` and the desktop-base theme come
   back byte for byte, and that an admin's own `/etc/motd` is never replaced
@@ -46,6 +53,8 @@ container:
   - Linbox branding with no log upload
   - its helpers, run against a scratch root, write deb822 Debian sources with
     `non-free-firmware` and keep the Linbox source
+- purges `linbox-system`: the system migration state and units go, users'
+  migration state stays
 
 [`apt/test-repo`](apt/test-repo) tests the APT repository tooling with a
 throwaway key (see [docs/apt-repository.md](../docs/apt-repository.md)).
@@ -57,8 +66,8 @@ throwaway key (see [docs/apt-repository.md](../docs/apt-repository.md)).
 | `lint` | Build scripts and hooks pass `shellcheck`; Python tools compile. |
 | `build` (×2) | The ISO builds from the pinned Debian snapshot. The build fails if any Xorg component is installed (hook `9000-linbox-assert-no-xorg`). |
 | `reproducibility` | Two independent builds of the same commit produce identical package manifests. |
-| `boot-test` | [`vm/boot-test.py`](vm/boot-test.py) boots the ISO in QEMU/OVMF **with Secure Boot enforced**. It checks that the live user can log in over serial, that `linbox-desktop` is installed, that the OS identifies as Linbox OS, that `linbox version` reports this build, and that `linbox doctor` agrees with the system (failed units, memory, Secure Boot) and reaches `apt.linbox.in`. It also checks that `apt update` is clean and has no Linbox package to downgrade, that zram swap is active with the configured size and zstd, that `fstrim.timer` is enabled, that the Plasma wallpaper, login and GRUB backgrounds come from the Linbox theme, `/etc/issue` and `/etc/motd` are Linbox's and `hwclock` is installed, that SDDM's default theme, the About page logo and Konsole's default profile are Linbox's, that the installer is Linbox's Calamares config with the boot loader packages in the medium's package pool, that no Xorg packages or processes exist, and that SDDM autologin starts a Plasma **Wayland** session (`kwin_wayland`). It saves the serial log and a screenshot. |
-| `install-test` | [`vm/install-test.py`](vm/install-test.py) installs the ISO to a blank 20 GB disk with Calamares and boots the installed system, in QEMU/OVMF **with Secure Boot enforced**. The installer is started from the live session's **Install Linbox OS** entry and driven with the keyboard (QEMU `sendkey`), with the shipped configuration plus two test presets ("Erase disk" pre-selected; the user's names fixed); the host name and password are typed. The network is unplugged during the install, so it runs offline. A serial getty is enabled on the target before the installer's own restart, so the test can log in. On the installed system it checks Secure Boot through `\EFI\debian\shimx64.efi`, the "Linbox OS GNU/Linux" boot menu, the OS identity, sudo, that no live, installer or Xorg packages remain, ext4 with `noatime` and no `discard`, zram-only swap, that the installer set the hardware clock, the Linbox `/etc/motd`, deb822 Debian sources with `non-free-firmware`, a clean `apt update` and simulated full upgrade, `linbox doctor` and failed units, the Linbox SDDM theme, and that logging in on the SDDM login screen starts a Plasma **Wayland** session. It saves a screenshot of every installer page, the login screen and the desktop, the Calamares log and the serial log. |
+| `boot-test` | [`vm/boot-test.py`](vm/boot-test.py) boots the ISO in QEMU/OVMF **with Secure Boot enforced**. It checks that the live user can log in over serial, that `linbox-desktop` is installed, that the OS identifies as Linbox OS, that `linbox version` reports this build, and that `linbox doctor` agrees with the system (failed units, memory, Secure Boot) and reaches `apt.linbox.in`. It also checks that `apt update` is clean and has no Linbox package to downgrade, that zram swap is active with the configured size and zstd, that `fstrim.timer` is enabled, that the Plasma wallpaper, login and GRUB backgrounds come from the Linbox theme, `/etc/issue` and `/etc/motd` are Linbox's and `hwclock` is installed, that the system and user migration units ran at boot and login, that SDDM's default theme, the About page logo and Konsole's default profile are Linbox's, that the installer is Linbox's Calamares config with the boot loader packages in the medium's package pool, that no Xorg packages or processes exist, and that SDDM autologin starts a Plasma **Wayland** session (`kwin_wayland`). It saves the serial log and a screenshot. |
+| `install-test` | [`vm/install-test.py`](vm/install-test.py) installs the ISO to a blank 20 GB disk with Calamares and boots the installed system, in QEMU/OVMF **with Secure Boot enforced**. The installer is started from the live session's **Install Linbox OS** entry and driven with the keyboard (QEMU `sendkey`), with the shipped configuration plus two test presets ("Erase disk" pre-selected; the user's names fixed); the host name and password are typed. The network is unplugged during the install, so it runs offline. A serial getty is enabled on the target before the installer's own restart, so the test can log in. On the installed system it checks Secure Boot through `\EFI\debian\shimx64.efi`, the "Linbox OS GNU/Linux" boot menu, the OS identity, sudo, that no live, installer or Xorg packages remain, ext4 with `noatime` and no `discard`, zram-only swap, that the installer set the hardware clock, the Linbox `/etc/motd`, deb822 Debian sources with `non-free-firmware`, a clean `apt update` and simulated full upgrade, `linbox doctor` and failed units, that the migration units ran, that `linbox update --check` is not blocked and unattended-upgrades takes only security updates, the Linbox SDDM theme, and that logging in on the SDDM login screen starts a Plasma **Wayland** session. It saves a screenshot of every installer page, the login screen and the desktop, the Calamares log and the serial log. |
 
 ## Manual: real hardware, other hypervisors, encryption
 

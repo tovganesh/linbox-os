@@ -14,6 +14,7 @@ Depends: base-files (>= 13),
          linbox-repository,
          linbox-system,
          systemd-zram-generator,
+         unattended-upgrades,
          util-linux-extra,
          ${misc:Depends}
 Description: Linbox OS base system
@@ -33,3 +34,7 @@ Description: Linbox OS base system
  .
  It also pulls in hwclock (util-linux-extra), which the installer uses to
  set the hardware clock.
+ .
+ Debian security updates are installed automatically by unattended-upgrades,
+ and only those: /etc/apt/apt.conf.d/51linbox-unattended-upgrades limits it
+ to the security archive. Other updates come with "linbox update".

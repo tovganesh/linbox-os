@@ -9,15 +9,22 @@ Rules-Requires-Root: no
 
 Package: linbox-system
 Architecture: all
-Depends: python3 (>= 3.11), ca-certificates, ${misc:Depends}
+Depends: python3 (>= 3.11), ca-certificates, apt (>= 3.0), ${misc:Depends}
 Description: Linbox OS system tool
  The linbox command for Linbox OS:
   * linbox version: the Linbox OS release, update channel, image build and
     installed Linbox packages;
   * linbox doctor: read-only health checks of the Linbox repository, the
     package database, disk space, memory, failed services, network access to
-    the repository, and Secure Boot.
+    the repository, and Secure Boot;
+  * linbox update: apt update and full-upgrade with checks before (repository,
+    broken packages, disk space, battery) and after (package database,
+    migrations). It shows the plan first, never removes a package without
+    the user typing "yes", and never cleans up automatically;
+  * linbox migrate: runs the numbered configuration migrations that Linbox
+    packages ship, once each: system ones at boot and after linbox update,
+    per-user ones when the user logs in.
  .
- Both commands accept --json. Commands that are planned but not implemented
- yet exit with status 3 and say so. linbox doctor changes nothing; with
- --offline it makes no network requests.
+ version, doctor and update --check accept --json. Commands that are planned
+ but not implemented yet exit with status 3 and say so. linbox doctor changes
+ nothing; with --offline it makes no network requests.

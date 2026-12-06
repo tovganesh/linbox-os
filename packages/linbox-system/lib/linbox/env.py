@@ -1,11 +1,14 @@
 """Access to the running system, behind one small class so tests can replace it.
 
-Everything here is read-only: reading files, running query commands, and (for the
-network checks) resolving a name and fetching one public file over HTTPS.
+Reading files, running query commands, and (for the network checks) resolving a
+name and fetching one public file over HTTPS are read-only. Only `linbox update`
+and `linbox migrate` use the rest: running commands with the terminal attached,
+asking the user, and writing their own state files.
 """
 import os
 import socket
 import subprocess
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -63,6 +66,36 @@ class Env:
         except (OSError, subprocess.TimeoutExpired):
             return None, ""
         return r.returncode, r.stdout
+
+    def run_live(self, argv, extra_env=None, timeout=None, cwd=None):
+        """Run a command with the terminal attached (its output is shown as it runs).
+        Returns its exit status, or None if it cannot run or times out."""
+        try:
+            return subprocess.run(argv, env={**os.environ, **(extra_env or {})}, timeout=timeout,
+                                  cwd=cwd).returncode
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+
+    def is_root(self):
+        return os.geteuid() == 0
+
+    def interactive(self):
+        return sys.stdin.isatty()
+
+    def ask(self, prompt):
+        """The user's answer, or "" at end of input."""
+        try:
+            return input(prompt)
+        except EOFError:
+            return ""
+
+    def home(self):
+        return Path.home()
+
+    def state_home(self):
+        """$XDG_STATE_HOME, by default ~/.local/state."""
+        xdg = os.environ.get("XDG_STATE_HOME", "")
+        return Path(xdg) if os.path.isabs(xdg) else self.home() / ".local/state"
 
     def resolve(self, host, timeout=5):
         """Addresses for host, or raise OSError."""
