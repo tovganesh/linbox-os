@@ -1,0 +1,3 @@
+bin/linbox-developer-setup usr/bin/
+lib/linbox_developer_setup/*.py usr/lib/linbox-developer/linbox_developer_setup/
+desktop/in.linbox.DeveloperSetup.desktop usr/share/applications/

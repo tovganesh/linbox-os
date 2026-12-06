@@ -3,6 +3,17 @@
 Exit codes: 0 success; 1 a step failed (run the same command again to retry); 2 usage
 error or a bad profile; 4 stopped before changing anything (the user said no, a license
 was not accepted, run as root, wrong architecture, or another profile needs this one).
+
+With --events json, install and uninstall write one JSON object per line instead of
+text, for the Developer Setup app. Each has an "event" key:
+  plan      action, profiles, steps (and licenses not accepted yet, for install)
+  step      a step starts: id, summary, index, total
+  progress  a download: step, done, total (bytes)
+  log       text: a line of the text output, or of a command's (apt's) output
+  failed    step, summary, error
+  done      notes, new_commands
+  error     text (a usage error; nothing was done)
+  end       status: the exit code, always the last event
 """
 import argparse
 import json
@@ -32,9 +43,14 @@ def parser():
                    help="also install an optional part, e.g. --with vscode")
     i.add_argument("--dry-run", action="store_true", help="only show the plan")
     i.add_argument("--yes", action="store_true", help="do not ask; never accepts a license for you")
+    i.add_argument("--accept-license", dest="accept", action="append", default=[], metavar="STEP",
+                   help="accept the license of STEP, which the user has read (for Developer Setup)")
     u = sub.add_parser("uninstall", help="undo what installing a profile did")
     u.add_argument("profile")
+    u.add_argument("--dry-run", action="store_true", help="only show what would be undone")
     u.add_argument("--yes", action="store_true", help="do not ask")
+    for x in (i, u):
+        x.add_argument("--events", choices=["json"], help="write JSON events, one per line (for Developer Setup)")
     st = sub.add_parser("status", help="show which profiles are installed")
     st.add_argument("--json", action="store_true", help="machine-readable output")
     return p
@@ -46,10 +62,24 @@ def main(argv=None, env=None):
     if not args.command:
         p.print_help()
         return EXIT_USAGE
-    out = lambda s: print(s, flush=True)  # noqa: E731
+    if getattr(args, "events", None):
+        rc = run(args, env, events=True)
+        emit({"event": "end", "status": rc})
+        return rc
+    return run(args, env)
+
+
+def emit(ev):
+    print(json.dumps(ev, sort_keys=True), flush=True)
+
+
+def run(args, env=None, events=False):
+    out = (lambda s: emit({"event": "log", "text": s})) if events else (lambda s: print(s, flush=True))
+    err = (lambda s: emit({"event": "error", "text": s})) if events else (lambda s: print(s, file=sys.stderr))
     env = env or Env()
     try:
-        engine = Engine(env, args.profiles, out=out, elevate="sudo" if args.sudo else "pkexec")
+        engine = Engine(env, args.profiles, out=out, elevate="sudo" if args.sudo else "pkexec",
+                        emit=emit if events else None)
         if args.command == "list":
             rows = engine.status()["profiles"]
             if args.json:
@@ -76,12 +106,13 @@ def main(argv=None, env=None):
                     print("Last install of %s failed at %s: %s" % (f["profile"], f["step"], f["error"]))
             return 0
         if env.is_root() and args.command in ("install", "uninstall"):
-            print("Run linbox-developer as your own user, not root: tools are installed in your home, "
-                  "and it asks for the administrator password when a step needs it.", file=sys.stderr)
+            err("Run linbox-developer as your own user, not root: tools are installed in your home, "
+                "and it asks for the administrator password when a step needs it.")
             return EXIT_STOPPED
         if args.command == "install":
-            return engine.install(args.profile, args.options, yes=args.yes, dry_run=args.dry_run)
-        return engine.uninstall(args.profile, yes=args.yes)
+            return engine.install(args.profile, args.options, yes=args.yes, dry_run=args.dry_run,
+                                  accept=args.accept)
+        return engine.uninstall(args.profile, yes=args.yes, dry_run=args.dry_run)
     except ProfileError as e:
-        print("linbox-developer: %s" % e, file=sys.stderr)
+        err("linbox-developer: %s" % e)
         return EXIT_USAGE

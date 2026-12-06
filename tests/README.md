@@ -66,6 +66,13 @@ container:
   - uninstall removes the new package, the tool, its link and its `.bashrc`
     block, and keeps a package the system already had; purge removes only the
     helper's state
+  - Developer Setup (the app, offscreen) installs and uninstalls the same test
+    profile through the command, and apt's output reaches its Details; its
+    menu entry passes `desktop-file-validate`
+  - the app's own unit tests (build time, offscreen, against a fake command):
+    the window, plan and license prompts, progress, a failure and Retry, a
+    crash, and uninstall
+- `linbox-desktop` recommends Developer Setup
 
 [`apt/test-repo`](apt/test-repo) tests the APT repository tooling with a
 throwaway key (see [docs/apt-repository.md](../docs/apt-repository.md)).

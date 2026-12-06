@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Developer Setup
+GenericName=Developer Tools Installer
+Comment=Install ready-made setups for web, Python, Android and Flutter development
+Exec=linbox-developer-setup
+Icon=applications-development
+Terminal=false
+Categories=Development;Qt;
+Keywords=developer;profile;node;python;android;flutter;vscode;sdk;

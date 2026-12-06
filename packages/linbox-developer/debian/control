@@ -2,7 +2,9 @@ Source: linbox-developer
 Section: devel
 Priority: optional
 Maintainer: Linbox OS Developers <os@linbox.in>
-Build-Depends: debhelper-compat (= 13), python3:any <!nocheck>
+Build-Depends: debhelper-compat (= 13),
+               python3:any <!nocheck>,
+               python3-pyside6.qtwidgets <!nocheck>
 Standards-Version: 4.7.2
 Homepage: https://github.com/tovganesh/linbox-os
 Rules-Requires-Root: no
@@ -24,3 +26,21 @@ Description: Linbox OS Developer Setup profiles
  downloads are fixed versions checked against their SHA-256 and unpacked in
  the user's home. Visual Studio Code is an option, with its telemetry turned
  off.
+
+Package: linbox-developer-setup
+Architecture: all
+Depends: linbox-developer (= ${binary:Version}),
+         python3 (>= 3.11),
+         python3-pyside6.qtwidgets,
+         ${misc:Depends}
+Recommends: polkit-kde-agent-1 | polkit-1-auth-agent
+Description: Linbox OS Developer Setup app
+ Developer Setup is the desktop app for the linbox-developer profiles (web,
+ Python, Android and Flutter development, with Visual Studio Code as an
+ option). It shows every step of a profile (what it installs, where it comes
+ from, any license, and how it is undone), installs and uninstalls profiles
+ with progress, explains a failed step and retries from it.
+ .
+ It runs the linbox-developer command for all of this; licenses are accepted
+ in their own dialog, and steps that need root ask for the administrator
+ password through the desktop's polkit agent.

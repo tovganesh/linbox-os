@@ -144,7 +144,7 @@ All packages are Debian-native, built with `debhelper`, and live under
 | `linbox-desktop-settings` | config | *(Plasma, per D3)* System-wide Plasma defaults. First pass: the Linbox logo on the About page (`/etc/xdg/kcm-about-distrorc`, displaced), an SDDM login theme built on Debian's Breeze theme (`sddm-debian-theme` alternative, priority 70), and a default Konsole profile. Later: a Linbox Global Theme and `/etc/xdg` defaults for kdeglobals, kwinrc, the panel layout and shortcuts. |
 | `linbox-desktop` | meta | Default edition. Depends: `linbox-base`, `linbox-system`, a curated Plasma subset (`kde-plasma-desktop`, not `task-kde-desktop`), `kwin-wayland`, Xwayland, SDDM with `xserver-xephyr` (R10); Recommends: Konsole, Firefox ESR. `linbox-branding` and `linbox-desktop-settings`. It does not conflict with Xorg: removing a meta-package and running `apt autoremove` would remove the whole desktop. The image excludes Xorg in its package list instead, and a build hook checks it. |
 | `linbox-installer-config` | config | Calamares settings, branding, slideshow, and the helpers for its install steps; replaces `calamares-settings-debian`. Live session only: the installer removes it from the installed system. GRUB goes to `/EFI/debian` (Debian's signed GRUB requires it), the installed system gets deb822 Debian sources with `non-free-firmware`, and partitioning defaults to ext4 with zram only (a swap file is optional). The boot loader packages come from a pool on the ISO, so installs work offline. |
-| `linbox-developer` | app | Developer Setup: the `linbox-developer` command, the four profiles (web, python, android, flutter; TOML in `/usr/share/linbox-developer/profiles`) and a pkexec root helper. The GUI comes next (Phase 3). |
+| `linbox-developer` | app | Developer Setup. Two binary packages: `linbox-developer` (the command, the four profiles: web, python, android, flutter, TOML in `/usr/share/linbox-developer/profiles`, and a pkexec root helper) and `linbox-developer-setup` (the Developer Setup app, PySide6, recommended by `linbox-desktop`). |
 | `linbox-hardware` | data + config | Per-model quirks keyed on DMI, the hardware DB snapshot (Phase 4). |
 | *(future)* `linbox-desktop-focus` | meta | Hyprland edition, reusing `linbox-base` and `linbox-branding`. |
 
@@ -237,6 +237,13 @@ manifest.
     and records which packages it added so uninstall never removes one the
     system had. Java comes from Debian's `openjdk-21-jdk`, not SDKMAN, whose
     only installer is a script piped to bash.
+  - Done in M3: the Developer Setup app (linbox-developer-setup(1)), a Qt
+    Widgets app in Python (PySide6, Breeze style under Plasma), in the image.
+    It runs the `linbox-developer` command for everything (`--events json`
+    gives it progress as JSON lines), so the command and the app share one
+    engine and one record of what was installed. It shows the plan first;
+    each license has its own dialog where Decline is the default, and is
+    passed on as `--accept-license STEP`; a failed step shows why, with Retry.
 - **Updates:** `linbox update` wraps apt with pre-flight checks (disk, repo
   health, held/broken packages, AC power) and a post-update migration run.
   It shows the plan first, and a package is removed only when the user types
@@ -317,5 +324,6 @@ linbox-os/
 └── tools/                   developer utilities (lint, validation)
 ```
 
-`applications/` (Developer Setup) arrives in Phase 3. Build artefacts go only
+Developer Setup lives in `packages/linbox-developer` (the command and the app
+are one source package), not a separate `applications/`. Build artefacts go only
 to the git-ignored `out/`, `work/` and `cache/`.

@@ -38,11 +38,22 @@ class StepError(Exception):
 
 
 class Engine:
-    def __init__(self, env=None, profiles_dir=PROFILES_DIR, out=print, elevate="pkexec"):
+    def __init__(self, env=None, profiles_dir=PROFILES_DIR, out=print, elevate="pkexec", emit=None):
         self.env = env or Env()
         self.out = out
+        self.emit = emit  # --events json: a callable taking each event (a dict); see main.py
         self.elevate = elevate  # "pkexec", or "sudo" (tests: `sudo -n`)
         self.profiles = load_all(profiles_dir)
+
+    def event(self, name, **fields):
+        if self.emit:
+            self.emit(dict(fields, event=name))
+
+    def run_live(self, argv, **kw):
+        """Run a command; with --events its output goes out as log events."""
+        if self.emit:
+            kw["on_line"] = self.out
+        return self.env.run_live(argv, **kw)
 
     # --- paths and state -------------------------------------------------------------
     def data_root(self):
@@ -142,8 +153,12 @@ class Engine:
         return {"profiles": rows, "failed": data.get("failed")}
 
     # --- install ----------------------------------------------------------------------------
-    def install(self, pid, opts=(), yes=False, dry_run=False):
+    def install(self, pid, opts=(), yes=False, dry_run=False, accept=()):
+        """accept: ids of steps whose license the user accepted elsewhere (the GUI's dialog)."""
         plan = self.plan(pid, opts)
+        bad = sorted(set(accept) - {s["id"] for _, s in plan if s.get("license")})
+        if bad:
+            raise ProfileError("--accept-license: %s is not a step with a license in this plan" % ", ".join(bad))
         data = self.load()
         arch = self.env.arch()
         for q in order(self.profiles, pid):
@@ -163,23 +178,36 @@ class Engine:
                 self.out("           from: " + source_text(s))
         if not pending:
             self.out("Everything is installed already.")
+        steps, seen = [], set()
+        for q, s in plan:
+            if s["id"] not in seen:
+                seen.add(s["id"])
+                steps.append({"profile": q, "id": s["id"], "kind": s["kind"], "summary": s["summary"],
+                              "source": source_text(s), "license": s.get("license"),
+                              "state": "install" if (q, s) in pending else "done"})
+        self.event("plan", action="install", profiles=order(self.profiles, pid), steps=steps,
+                   licenses=[dict(lic, step=sid) for sid, lic in self._pending_licenses(pending, data)])
         if dry_run:
             return EXIT_OK
-        if pending and not self._confirm_install(pending, data, yes):
+        if pending and not self._confirm_install(pending, data, yes, accept):
             return EXIT_STOPPED
         for q in order(self.profiles, pid):
             st = data["profiles"].setdefault(q, {"options": [], "complete": False})
             st["options"] = sorted(set(st["options"]) | (set(opts) & set(options(self.profiles[q]))))
         self.save(data)
+        todo = list(dict.fromkeys(s["id"] for _, s in pending))
         for q, s in plan:
             rec = data["steps"].get(s["id"])
             if not self.is_done(data, s["id"]):
                 self.out("==> %s: %s" % (s["id"], s["summary"]))
+                self.event("step", id=s["id"], summary=s["summary"], index=todo.index(s["id"]) + 1,
+                           total=len(todo))
                 try:
                     created = getattr(self, "_do_" + s["kind"].replace("-", "_"))(q, s)
                 except StepError as e:
                     data["failed"] = {"profile": pid, "step": s["id"], "error": str(e)}
                     self.save(data)
+                    self.event("failed", step=s["id"], summary=s["summary"], error=str(e))
                     self.out("E: %s failed: %s" % (s["id"], e))
                     self.out("Nothing after it was done. Fix the problem and run the same command again: "
                              "finished steps are skipped.")
@@ -194,18 +222,32 @@ class Engine:
         data.pop("failed", None)
         self.save(data)
         self.out("Done.")
-        for q in order(self.profiles, pid):
-            for n in self.profiles[q].get("notes", []):
-                self.out("Note: " + n)
-        if any(s.get("links") or s.get("bashrc") for _, s in pending):
+        notes = [n for q in order(self.profiles, pid) for n in self.profiles[q].get("notes", [])]
+        for n in notes:
+            self.out("Note: " + n)
+        new_commands = any(s.get("links") or s.get("bashrc") for _, s in pending)
+        if new_commands:
             self.out("New commands are in ~/.local/bin; open a new terminal (or log in again) to use them.")
+        self.event("done", notes=notes, new_commands=new_commands)
         return EXIT_OK
 
-    def _confirm_install(self, pending, data, yes):
-        licenses = []
+    def _pending_licenses(self, pending, data):
+        """[(step id, license)] not accepted yet, each license once."""
+        out = []
         for _, s in pending:
             lic = s.get("license")
-            if lic and lic["name"] not in data["licenses"] and lic not in licenses:
+            if lic and lic["name"] not in data["licenses"] and lic not in [x for _, x in out]:
+                out.append((s["id"], lic))
+        return out
+
+    def _confirm_install(self, pending, data, yes, accept=()):
+        licenses = []
+        for sid, lic in self._pending_licenses(pending, data):
+            steps = {s["id"] for _, s in pending if s.get("license") == lic}
+            if steps & set(accept):
+                self.out("%s: accepted (--accept-license)." % lic["name"])
+                data["licenses"].append(lic["name"])
+            else:
                 licenses.append(lic)
         if (licenses or not yes) and not self.env.interactive():
             self.out("Not installing: %s. Run it in a terminal." % (
@@ -232,7 +274,7 @@ class Engine:
             cmd = ["sudo", "-n", HELPER] + argv
         else:
             cmd = ["pkexec", HELPER] + argv
-        return self.env.run_live(cmd)
+        return self.run_live(cmd)
 
     def _do_apt(self, pid, s):
         rc = self.privileged(["apt-install", pid, s["id"]])
@@ -257,10 +299,13 @@ class Engine:
             return final
         part = cache / (s["sha256"] + ".part")
         self.out("Downloading %s (%s)" % (s["url"], human_size(s["size"])))
-        shown = [0]
+        shown = [0, -1]  # last 10% step printed, last percent sent as an event
 
         def progress(done, total):
             pct = done * 100 // (total or s["size"])
+            if pct > shown[1]:
+                shown[1] = pct
+                self.event("progress", step=s["id"], done=done, total=total or s["size"])
             if pct >= shown[0] + 10:
                 shown[0] = pct - pct % 10
                 self.out("    %d%%" % shown[0])
@@ -323,7 +368,7 @@ class Engine:
         for cmd in s.get("post", []):
             argv = [self.expand(a, s["id"]) for a in cmd]
             self.out("$ " + " ".join(argv))
-            rc = self.env.run_live(argv, extra_env=run_env, cwd=str(target))
+            rc = self.run_live(argv, extra_env=run_env, cwd=str(target))
             if rc != 0:
                 raise StepError("%s exited with status %s" % (" ".join(argv), rc))
         if s.get("desktop"):
@@ -366,7 +411,7 @@ class Engine:
         return {"path": str(path), "sha256": hashlib.sha256(s["content"].encode()).hexdigest()}
 
     # --- uninstall ------------------------------------------------------------------------------
-    def uninstall(self, pid, yes=False):
+    def uninstall(self, pid, yes=False, dry_run=False):
         self.profile(pid)
         data = self.load()
         if pid not in data["profiles"]:
@@ -379,10 +424,16 @@ class Engine:
         steps = [s for s in reversed(self.profiles[pid]["step"])
                  if pid in data["steps"].get(s["id"], {}).get("profiles", [])]
         self.out("Uninstalling %s:" % pid)
+        rows = []
         for s in steps:
-            others = set(data["steps"][s["id"]]["profiles"]) - {pid}
-            self.out("  %s: %s" % (s["id"], ("kept, %s uses it" % ", ".join(sorted(others))) if others
+            others = sorted(set(data["steps"][s["id"]]["profiles"]) - {pid})
+            self.out("  %s: %s" % (s["id"], ("kept, %s uses it" % ", ".join(others)) if others
                                    else undo_text(s)))
+            rows.append({"id": s["id"], "summary": s["summary"], "undo": undo_text(s), "kept_for": others})
+        self.event("plan", action="uninstall", profiles=[pid], steps=rows)
+        if dry_run:
+            return EXIT_OK
+        todo = [r["id"] for r in rows if not r["kept_for"]]
         if not yes:
             if not self.env.interactive():
                 self.out("Not uninstalling: no terminal to ask in, and no --yes.")
@@ -397,10 +448,12 @@ class Engine:
                 self.save(data)
                 continue
             self.out("==> undo %s" % s["id"])
+            self.event("step", id=s["id"], summary=s["summary"], index=todo.index(s["id"]) + 1, total=len(todo))
             try:
                 getattr(self, "_undo_" + s["kind"].replace("-", "_"))(pid, s, rec.get("created") or {})
             except StepError as e:
                 self.save(data)
+                self.event("failed", step=s["id"], summary=s["summary"], error=str(e))
                 self.out("E: %s: %s" % (s["id"], e))
                 self.out("The steps after it are still installed; run the same command again to retry.")
                 return EXIT_FAILED
@@ -409,6 +462,7 @@ class Engine:
         del data["profiles"][pid]
         self.save(data)
         self.out("Done.")
+        self.event("done", notes=[], new_commands=False)
         return EXIT_OK
 
     def _undo_apt(self, pid, s, created):

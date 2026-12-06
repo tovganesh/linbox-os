@@ -44,6 +44,7 @@ packages:                        # Linbox packages from packages/ built into thi
   - linbox-branding              # artwork (desktop-base theme), /etc/issue, /etc/motd
   - linbox-desktop-settings      # Plasma defaults: About logo, SDDM theme, Konsole profile
   - linbox-desktop               # default edition: Plasma 6 on Wayland; depends on linbox-base
+  - linbox-developer             # linbox-developer and Developer Setup (recommended by linbox-desktop)
   - linbox-installer-config      # live only: Calamares settings; removed from installed systems
 
 installer:                       # decision D4
