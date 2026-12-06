@@ -1,17 +1,17 @@
 Package: linbox-base
-Version: 0.3.0
+Version: 0.4.0
 Architecture: all
 Maintainer: Linbox OS Developers <os@linbox.in>
 Installed-Size: 21
-Depends: base-files (>= 13), linbox-keyring, linbox-repository, linbox-system, systemd-zram-generator
+Depends: base-files (>= 13), linbox-keyring, linbox-repository, linbox-system, systemd-zram-generator, util-linux-extra
 Homepage: https://github.com/tovganesh/linbox-os
 Priority: optional
 Section: admin
-Filename: pool/main/l/linbox-base/linbox-base_0.3.0_all.deb
-Size: 3792
-SHA256: 21a7c2ff938865944966fb7d9dcca34b6b20fa6c133995aa775211c900053223
-SHA1: 570f526dfcb0e75df84151c010b4ccf6ecb8706c
-MD5sum: ae9984d30607610bb65c5dcd32326b14
+Filename: pool/main/l/linbox-base/linbox-base_0.4.0_all.deb
+Size: 3944
+SHA256: e6031674c674a51f9a9c2ba5f463551a810e2d910e23100b90d40ad5cce9814c
+SHA1: 760743b691016b3c46c64f102ee00d7919fd75f0
+MD5sum: 24700da172e6667f34e38f50e912a3b1
 Description: Linbox OS base system
  Makes a Debian 13 system a Linbox OS system. It is shared by every Linbox
  OS edition and pulls in the Linbox archive keyring, the Linbox APT source
@@ -26,21 +26,24 @@ Description: Linbox OS base system
  It turns on compressed swap in RAM (zram): half the RAM, at most 8 GiB,
  compressed with zstd. The setting is a drop-in in
  /usr/lib/systemd/zram-generator.conf.d/ and can be overridden in /etc.
+ .
+ It also pulls in hwclock (util-linux-extra), which the installer uses to
+ set the hardware clock.
 
 Package: linbox-branding
-Version: 0.1.0
+Version: 0.2.0
 Architecture: all
 Maintainer: Linbox OS Developers <os@linbox.in>
-Installed-Size: 514
+Installed-Size: 517
 Depends: desktop-base
 Homepage: https://github.com/tovganesh/linbox-os
 Priority: optional
 Section: misc
-Filename: pool/main/l/linbox-branding/linbox-branding_0.1.0_all.deb
-Size: 469732
-SHA256: 2b9c1134aa921c85000e3d020a0ecca980288b6529a8b790905c9c2ef43696cb
-SHA1: 30ec7894b7edb5607b5545ba9d64d60232380968
-MD5sum: 5ca950061b75c0392d46313819aa63c5
+Filename: pool/main/l/linbox-branding/linbox-branding_0.2.0_all.deb
+Size: 470308
+SHA256: 6422f287d26ec7556d0b68ff20a3af2af186f0b456f45f171f984123541e5c61
+SHA1: 1aa8b8b5f06168d57a13ddddebc54f1a158cb122
+MD5sum: 4b95990d5c8e32efc7f7710c94eafe0d
 Description: Linbox OS artwork and console branding
  The Linbox OS look, shared by every Linbox OS edition:
  .
@@ -50,6 +53,10 @@ Description: Linbox OS artwork and console branding
   * the linbox icon
   * the text console login banner (/etc/issue), which shows the OS name
     from os-release; Debian's file is kept and restored on removal
+  * the login message (/etc/motd), which names Linbox OS. /etc/motd is the
+    admin's file: it is replaced only while it is still Debian's unchanged
+    text, and Debian's text is put back on removal only if it is still
+    Linbox's
  .
  This is first-pass artwork; the files can be replaced without changing
  anything else.
