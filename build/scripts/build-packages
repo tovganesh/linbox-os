@@ -25,6 +25,13 @@ for name in "$@"; do
 	find "$SCRATCH/$name" -type d -exec chmod 0755 {} +
 	find "$SCRATCH/$name" -type f -exec chmod 0644 {} +
 	chmod 0755 "$SCRATCH/$name/debian/rules"
+	# dpkg clamps file times to the changelog date only when they are newer, so a date
+	# still in the future leaves checkout times in the .deb: not reproducible.
+	date=$(cd "$SCRATCH/$name" && dpkg-parsechangelog -S Timestamp)
+	if [ "$date" -gt "$(date +%s)" ]; then
+		echo "E: $name: the latest debian/changelog date is in the future; builds would not be reproducible" >&2
+		exit 1
+	fi
 	# The package's own Build-Depends (setup-build-env installs only the common tools).
 	DEBIAN_FRONTEND=noninteractive apt-get build-dep -y -q --no-install-recommends "$SCRATCH/$name" >/dev/null
 	# One version, one binary: timestamps always come from debian/changelog (dpkg's

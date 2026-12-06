@@ -10,7 +10,7 @@ linbox-system (0.2.0) trixie-testing; urgency=medium
     and after linbox update, user ones at login (a systemd user unit).
   * Exit status 4: stopped before changing anything.
 
- -- Linbox OS Developers <os@linbox.in>  Sun, 06 Dec 2026 12:00:00 +0000
+ -- Linbox OS Developers <os@linbox.in>  Sun, 06 Dec 2026 00:00:00 +0000
 
 linbox-system (0.1.0) trixie-testing; urgency=medium
 
