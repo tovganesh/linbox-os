@@ -1,4 +1,4 @@
-.TH LINBOX-DEVELOPER 1 "December 2026" "linbox-developer 0.1.0" "Linbox OS"
+.TH LINBOX-DEVELOPER 1 "December 2026" "linbox-developer 0.2.0" "Linbox OS"
 .SH NAME
 linbox-developer \- install developer profiles on Linbox OS
 .SH SYNOPSIS
@@ -15,10 +15,15 @@ linbox-developer \- install developer profiles on Linbox OS
 .IR OPTION ]...
 .RB [ \-\-dry\-run ]
 .RB [ \-\-yes ]
+.RB [ \-\-accept\-license
+.IR STEP ]...
+.RB [ "\-\-events json" ]
 .br
 .B linbox-developer uninstall
 .I PROFILE
+.RB [ \-\-dry\-run ]
 .RB [ \-\-yes ]
+.RB [ "\-\-events json" ]
 .br
 .B linbox-developer status
 .RB [ \-\-json ]
@@ -40,6 +45,9 @@ which asks for an administrator's password. The helper only installs what the
 profiles shipped in
 .I /usr/share/linbox-developer/profiles
 list.
+.PP
+.BR linbox-developer-setup (1),
+the Developer Setup app, does the same through this command.
 .SH PROFILES
 .TP
 .B web
@@ -83,14 +91,50 @@ command retries from the failed step.
 also installs an optional part;
 .B \-\-dry\-run
 shows the plan only.
+.B \-\-accept\-license
+.I STEP
+accepts the license of that step: Developer Setup passes it after the user chose
+Accept in its license dialog. Without a terminal,
+.B \-\-yes
+is still needed.
 .TP
 .B uninstall \fIPROFILE\fR
 Undo the profile's steps, last first. A step another installed profile also has
 is kept. It refuses while another installed profile requires this one. Profiles
 installed because this one required them stay installed.
+.B \-\-dry\-run
+shows what would be undone and kept.
 .TP
 .B status
 Which profiles are installed, and the last failure, if any.
+.SH EVENTS
+With
+.BR "\-\-events json" ,
+.B install
+and
+.B uninstall
+write one JSON object per line instead of text, for Developer Setup. Commands
+they run (apt, a tool's setup) have no terminal then: their output becomes
+.B log
+events. The
+.B event
+key is one of:
+.B plan
+(action, profiles, steps; for install also the licenses not accepted yet),
+.B step
+(id, summary, index, total),
+.B progress
+(step, done and total bytes of a download),
+.B log
+(text),
+.B failed
+(step, summary, error),
+.B done
+(notes, new_commands),
+.B error
+(text), and last
+.B end
+(status: the exit status).
 .SH WHAT EACH KIND OF STEP DOES
 .TP
 .B apt
@@ -204,6 +248,7 @@ Stopped before changing anything: the answer was no, a license was not
 accepted, there was no terminal to ask in, it ran as root, the architecture is
 not supported, or another profile requires this one.
 .SH SEE ALSO
+.BR linbox-developer-setup (1),
 .BR linbox (1),
 .BR pkexec (1),
 .BR apt-get (8)

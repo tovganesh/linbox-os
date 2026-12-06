@@ -66,8 +66,9 @@ IDs (D1…) and risk IDs (R1…) refer to [architecture.md](architecture.md).
 - Developer Setup app and the four profiles, with progress, failure reporting,
   retry and uninstall notes.
   Done: the profile format and the `linbox-developer` command, with the four
-  profiles (web, python, android, flutter) and VS Code as an option. Next: the
-  GUI, and adding `linbox-developer` to the image.
+  profiles (web, python, android, flutter) and VS Code as an option; the
+  Developer Setup app (`linbox-developer-setup`), in the image. Next: install
+  each profile in a VM (the exit test below).
 - Wayland and Xwayland compatibility testing of the profile tools (R2):
   Android Studio + emulator, JetBrains IDEs, VS Code, Flutter.
 - `linbox update` (pre-flight checks plus migrations), `linbox recovery` docs

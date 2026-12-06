@@ -138,8 +138,10 @@ class FakeEnv(Env):
     def ask(self, prompt):
         return self.answers.pop(0) if self.answers else ""
 
-    def run_live(self, argv, extra_env=None, cwd=None, stdin=None):
+    def run_live(self, argv, extra_env=None, cwd=None, stdin=None, on_line=None):
         self.live.append((list(argv), dict(extra_env or {})))
+        if on_line:
+            on_line("output of " + argv[-1])
         key = " ".join(argv[:4])
         for k, rc in self.live_rc.items():
             if key.startswith(k) or " ".join(argv).startswith(k):
@@ -650,6 +652,101 @@ class CommandLine(Base):
         self.assertEqual(rows["alpha"]["state"], "installed")
         self.assertEqual(rows["alpha"]["options"], ["extras"])
         self.assertEqual(rows["beta"]["state"], "not installed")
+
+
+class Events(CommandLine):
+    """--events json: what the Developer Setup app reads."""
+
+    def events(self, *argv):
+        rc, out = self.cli(*argv, "--events", "json")
+        evs = [json.loads(line) for line in out.splitlines()]  # every line is JSON
+        self.assertEqual(evs[-1], {"event": "end", "status": rc})
+        return rc, evs
+
+    def of(self, evs, name):
+        return [e for e in evs if e["event"] == name]
+
+    def test_install(self):
+        self.env.tty = False
+        rc, evs = self.events("install", "alpha", "--yes")
+        self.assertEqual(rc, 0)
+        plan = self.of(evs, "plan")[0]
+        self.assertEqual((plan["action"], plan["profiles"]), ("install", ["alpha"]))
+        self.assertEqual([(s["id"], s["state"]) for s in plan["steps"]],
+                         [("alpha-packages", "install"), ("tool", "install")])
+        self.assertEqual(plan["licenses"], [])
+        self.assertEqual([(e["id"], e["index"], e["total"]) for e in self.of(evs, "step")],
+                         [("alpha-packages", 1, 2), ("tool", 2, 2)])
+        self.assertEqual(self.of(evs, "progress")[-1]["done"], len(TOOL_TAR))
+        logs = [e["text"] for e in self.of(evs, "log")]
+        self.assertIn("output of alpha-packages", logs)  # the helper's (apt's) output, line by line
+        self.assertEqual(self.of(evs, "done")[0]["new_commands"], True)
+
+    def test_failure(self):
+        self.env.tty = False
+        self.env.files["https://example.test/tool-1.0.tar.gz"] = b"bad"
+        rc, evs = self.events("install", "alpha", "--yes")
+        self.assertEqual(rc, 1)
+        f = self.of(evs, "failed")[0]
+        self.assertEqual(f["step"], "tool")
+        self.assertIn("expected %d" % len(TOOL_TAR), f["error"])
+        self.env.files["https://example.test/tool-1.0.tar.gz"] = TOOL_TAR
+        rc, evs = self.events("install", "alpha", "--yes")
+        self.assertEqual(rc, 0)
+        self.assertEqual([s["state"] for s in self.of(evs, "plan")[0]["steps"]], ["done", "install"])
+        self.assertEqual([(e["id"], e["index"], e["total"]) for e in self.of(evs, "step")], [("tool", 1, 1)])
+
+    def test_dry_run_lists_licenses(self):
+        self.env.tty = False
+        rc, evs = self.events("install", "beta", "--dry-run")
+        self.assertEqual(rc, 0)
+        self.assertEqual(self.of(evs, "plan")[0]["licenses"],
+                         [{"step": "other", "name": "the Other license", "url": "https://example.test/license"}])
+        self.assertEqual(self.env.live, [])
+
+    def test_accept_license(self):
+        self.env.tty = False
+        rc, evs = self.events("install", "beta", "--yes")
+        self.assertEqual(rc, 4)  # never accepted by --yes
+        self.assertEqual(self.env.live, [])
+        rc, evs = self.events("install", "beta", "--yes", "--accept-license", "tool")
+        self.assertEqual(rc, 2)  # tool has no license
+        self.assertIn("tool", self.of(evs, "error")[0]["text"])
+        rc, evs = self.events("install", "beta", "--yes", "--accept-license", "other")
+        self.assertEqual(rc, 0)
+        self.assertEqual(self.state()["licenses"], ["the Other license"])
+        rc, evs = self.events("install", "beta", "--dry-run")
+        self.assertEqual(self.of(evs, "plan")[0]["licenses"], [])  # accepted once is enough
+
+    def test_accept_license_still_needs_yes_without_a_terminal(self):
+        self.env.tty = False
+        rc, _ = self.events("install", "beta", "--accept-license", "other")
+        self.assertEqual(rc, 4)
+        self.assertEqual(self.env.live, [])
+
+    def test_uninstall(self):
+        self.env.tty = False
+        self.events("install", "beta", "--yes", "--accept-license", "other")
+        rc, evs = self.events("uninstall", "alpha", "--dry-run")
+        self.assertEqual(rc, 4)  # beta needs it
+        self.assertIn("beta needs it", self.of(evs, "log")[0]["text"])
+        rc, evs = self.events("uninstall", "beta", "--dry-run")
+        self.assertEqual(rc, 0)
+        self.assertEqual([(s["id"], s["kept_for"]) for s in self.of(evs, "plan")[0]["steps"]],
+                         [("other", []), ("beta-packages", [])])
+        self.assertIn("beta", self.state()["profiles"])  # a dry run changes nothing
+        rc, evs = self.events("uninstall", "beta", "--yes")
+        self.assertEqual(rc, 0)
+        self.assertEqual([(e["id"], e["index"], e["total"]) for e in self.of(evs, "step")],
+                         [("other", 1, 2), ("beta-packages", 2, 2)])
+        self.assertNotIn("beta", self.state()["profiles"])
+
+    def test_text_mode_is_unchanged(self):
+        self.env.tty = False
+        rc, out = self.cli("install", "alpha", "--yes")
+        self.assertEqual(rc, 0)
+        self.assertNotIn('"event"', out)
+        self.assertNotIn("output of", out)  # commands keep the terminal
 
 
 if __name__ == "__main__":

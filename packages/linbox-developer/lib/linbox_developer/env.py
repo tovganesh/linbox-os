@@ -30,11 +30,21 @@ class Env:
             return None, ""
         return r.returncode, r.stdout
 
-    def run_live(self, argv, extra_env=None, cwd=None, stdin=None):
-        """Run a command with the terminal attached. Returns its exit status, or None."""
+    def run_live(self, argv, extra_env=None, cwd=None, stdin=None, on_line=None):
+        """Run a command with the terminal attached. Returns its exit status, or None.
+
+        With on_line, its output (stdout and stderr) is passed on line by line instead,
+        and its stdin is /dev/null: the GUI runs the command without a terminal."""
+        env = {**os.environ, **(extra_env or {})}
         try:
-            return subprocess.run(argv, env={**os.environ, **(extra_env or {})}, cwd=cwd,
-                                  stdin=stdin).returncode
+            if on_line is None:
+                return subprocess.run(argv, env=env, cwd=cwd, stdin=stdin).returncode
+            with subprocess.Popen(argv, env=env, cwd=cwd, stdin=subprocess.DEVNULL,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                  text=True, errors="replace") as p:
+                for line in p.stdout:
+                    on_line(line.rstrip("\r\n"))
+                return p.wait()
         except OSError:
             return None
 

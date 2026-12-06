@@ -26,7 +26,8 @@
 #      Plasma reads the About logo and Konsole profile; removing restores Debian's
 #   7. linbox-desktop resolves (simulated, not installed) to Plasma on Wayland: SDDM with
 #      Xephyr and no Xorg server or kwin-x11 from its dependencies; the image's package
-#      lists resolve with no other X server or terminal; Konsole and Firefox can be left out
+#      lists resolve with no other X server or terminal; Konsole and Firefox can be left out;
+#      Developer Setup is recommended
 #   8. linbox-installer-config: every Calamares config parses and every step exists,
 #      GRUB stays in /EFI/debian, the partition and swap defaults, branding without log
 #      upload; the helpers write deb822 Debian sources with non-free-firmware
@@ -37,7 +38,8 @@
 #      a test profile installs for real as a user (helper through sudo, a download over
 #      HTTPS from a local server), a bad download fails and the same command retries
 #      from it, and uninstall removes exactly what was installed (never a package the
-#      system already had); purge removes the helper's state
+#      system already had); Developer Setup (the app, offscreen) does the same through
+#      the command, and its menu entry is valid; purge removes the helper's state
 set -euo pipefail
 
 SRC=$(cd "$(dirname "$0")/../.." && pwd -P)
@@ -92,7 +94,7 @@ cmp -s /etc/motd /usr/share/base-files/motd || fail "the container's /etc/motd i
 # installer config (step 8 checks it unpacked) and Developer Setup (step 10).
 mapfile -t base_debs < <(find "$T/debs" -name 'linbox-*.deb' ! -name 'linbox-desktop_*' \
 	! -name 'linbox-desktop-settings_*' ! -name 'linbox-installer-config_*' \
-	! -name 'linbox-developer_*' | sort)
+	! -name 'linbox-developer*' | sort)
 DEBIAN_FRONTEND=noninteractive apt-get install -y -q "${base_debs[@]}" >/dev/null
 id="$(osval /etc/os-release ID) $(osval /etc/os-release ID_LIKE) $(osval /etc/os-release VERSION_CODENAME)"
 [ "$id" = "linbox debian trixie" ] || fail "os-release says: $id"
@@ -418,6 +420,8 @@ resolve xserver-xorg- xserver-xorg-core- kwin-x11- > "$T/resolved" ||
 { has konsole && has firefox-esr; } || fail "Konsole and Firefox are not recommended"
 resolve xserver-xorg- xserver-xorg-core- kwin-x11- konsole- firefox-esr- > "$T/resolved" ||
 	fail "Konsole or Firefox cannot be left out"
+dpkg-deb -f "$T"/debs/linbox-desktop_*.deb Recommends | grep -qw linbox-developer-setup ||
+	fail "linbox-desktop does not recommend Developer Setup"
 pass "the image's selection resolves without Xorg, xnest or zutty; Konsole and Firefox are optional"
 
 echo "==> 8. linbox-installer-config"
@@ -471,7 +475,8 @@ apt-get purge -y -q linbox-system >/dev/null
 pass "purge removes the system migration state and units, and leaves users' state alone"
 
 echo "==> 10. linbox-developer"
-DEBIAN_FRONTEND=noninteractive apt-get install -y -q "$T"/debs/linbox-developer_*.deb sudo gpg openssl >/dev/null
+DEBIAN_FRONTEND=noninteractive apt-get install -y -q "$T"/debs/linbox-developer_*.deb \
+	"$T"/debs/linbox-developer-setup_*.deb sudo gpg openssl desktop-file-utils >/dev/null
 lbd_share=/usr/share/linbox-developer
 # Installed, not just known to dpkg (a removed package's conffiles keep it listed).
 installed() { [ "$(dpkg-query -W -f '${db:Status-Status}' "$1" 2>/dev/null)" = installed ]; }
@@ -592,6 +597,66 @@ cmp -s "$h/.bashrc" /etc/skel/.bashrc || fail "uninstall changed the rest of .ba
 [ "$(lbd status --json | jq -r '.profiles[] | select(.id == "lbxtest") | .state')" = "not installed" ] ||
 	fail "status still shows lbxtest"
 pass "uninstall removes exactly what the profile added, and keeps a package the system had"
+# Developer Setup: the same install and uninstall, driven through the app's window
+# (offscreen, its dialogs answered yes), which runs the command with --events json.
+desktop-file-validate /usr/share/applications/in.linbox.DeveloperSetup.desktop ||
+	fail "the Developer Setup menu entry is not valid"
+[ "$(linbox-developer-setup --version)" = "linbox-developer-setup $(dpkg-query -W -f '${Version}' linbox-developer)" ] ||
+	fail "linbox-developer-setup --version"
+runuser -u lbxdev -- env QT_QPA_PLATFORM=offscreen python3 -I - > "$T/gui" 2>&1 <<'PY' ||
+import sys
+import time
+sys.path.insert(0, "/usr/lib/linbox-developer")
+from PySide6.QtCore import QEventLoop, Qt
+from PySide6.QtWidgets import QApplication
+from linbox_developer_setup import app as gui
+
+qa = QApplication([])
+w = gui.MainWindow(gui.Backend(gui.COMMAND, ["--sudo"]))
+msgs = []
+w.info = w.error = msgs.append
+w.confirm_install = w.confirm_uninstall = lambda plan: True
+w.accept_license = lambda lic, summary: True
+w.show()
+
+
+def wait(cond, timeout=300):
+    end = time.monotonic() + timeout
+    while not cond():
+        qa.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 50)
+        if time.monotonic() > end:
+            sys.exit("timed out")
+        time.sleep(0.02)
+
+
+def run(button):
+    w.dialog = None
+    button.click()
+    if w.dialog is None:
+        sys.exit("nothing ran: %s" % msgs)
+    wait(lambda: w.dialog.status is not None)
+    print(w.dialog.log.toPlainText())
+    print("result:", w.dialog.result.text())
+    return w.dialog.status
+
+
+ids = [w.list.item(i).data(Qt.ItemDataRole.UserRole) for i in range(w.list.count())]
+w.list.setCurrentRow(ids.index("lbxtest"))
+assert [w.steps.topLevelItem(i).text(0) for i in range(2)] == [
+    "a new package and one the system already has", "the test tool"]
+assert run(w.install_button) == 0
+wait(lambda: w.list.currentItem().text() == "Test\nInstalled")
+assert run(w.uninstall_button) == 0
+wait(lambda: w.list.currentItem().text() == "Test\nNot installed")
+print("gui ok")
+PY
+	{ cat "$T/gui"; fail "Developer Setup could not install and uninstall the test profile"; }
+grep -q "^result: Test is installed." "$T/gui" || { cat "$T/gui"; fail "Developer Setup did not report the install"; }
+grep -q "Setting up hello" "$T/gui" || { cat "$T/gui"; fail "apt's output did not reach the app's details"; }
+! installed hello || fail "uninstalling in Developer Setup left hello"
+installed jq || fail "uninstalling in Developer Setup removed jq"
+cmp -s "$h/.bashrc" /etc/skel/.bashrc || fail "Developer Setup left .bashrc changed"
+pass "Developer Setup installs and uninstalls a profile through the command"
 kill "$www_pid"
 rm -f "$lbd_share/profiles/lbxtest.toml" /usr/local/share/ca-certificates/linbox-test.crt /etc/sudoers.d/lbxdev
 update-ca-certificates --fresh >/dev/null 2>&1

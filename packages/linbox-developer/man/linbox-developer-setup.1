@@ -1,0 +1,36 @@
+.TH LINBOX-DEVELOPER-SETUP 1 "December 2026" "linbox-developer 0.2.0" "Linbox OS"
+.SH NAME
+linbox-developer-setup \- Developer Setup, the Linbox OS app for developer profiles
+.SH SYNOPSIS
+.B linbox-developer-setup
+.RB [ \-\-version ]
+.SH DESCRIPTION
+.B linbox-developer-setup
+is the Developer Setup app in the application menu. It lists the developer
+profiles (web, python, android, flutter), shows every step of each (what it
+installs, where it comes from, any license, and how uninstalling undoes it),
+and installs or uninstalls them.
+.PP
+It does everything through
+.BR linbox-developer (1),
+so the app and the command share one record of what was installed:
+.IP \(bu 2
+Before installing or uninstalling, it shows the plan and asks.
+.IP \(bu 2
+A license, such as Visual Studio Code's or Android Studio's, is shown in its
+own dialog, with a link to read it. Nothing is installed unless you choose
+Accept.
+.IP \(bu 2
+Steps that need root ask for the administrator password through the desktop's
+polkit agent.
+.IP \(bu 2
+While it runs, it shows the current step and download progress; Details shows
+the full output. It cannot be closed while a step runs.
+.IP \(bu 2
+If a step fails, it says which and why, and Retry continues from that step:
+finished steps are skipped.
+.PP
+Run it as your own user, not as root.
+.SH SEE ALSO
+.BR linbox-developer (1),
+.BR pkexec (1)
