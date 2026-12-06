@@ -144,7 +144,7 @@ All packages are Debian-native, built with `debhelper`, and live under
 | `linbox-desktop-settings` | config | *(Plasma, per D3)* System-wide Plasma defaults. First pass: the Linbox logo on the About page (`/etc/xdg/kcm-about-distrorc`, displaced), an SDDM login theme built on Debian's Breeze theme (`sddm-debian-theme` alternative, priority 70), and a default Konsole profile. Later: a Linbox Global Theme and `/etc/xdg` defaults for kdeglobals, kwinrc, the panel layout and shortcuts. |
 | `linbox-desktop` | meta | Default edition. Depends: `linbox-base`, `linbox-system`, a curated Plasma subset (`kde-plasma-desktop`, not `task-kde-desktop`), `kwin-wayland`, Xwayland, SDDM with `xserver-xephyr` (R10); Recommends: Konsole, Firefox ESR. `linbox-branding` and `linbox-desktop-settings`. It does not conflict with Xorg: removing a meta-package and running `apt autoremove` would remove the whole desktop. The image excludes Xorg in its package list instead, and a build hook checks it. |
 | `linbox-installer-config` | config | Calamares settings, branding, slideshow, and the helpers for its install steps; replaces `calamares-settings-debian`. Live session only: the installer removes it from the installed system. GRUB goes to `/EFI/debian` (Debian's signed GRUB requires it), the installed system gets deb822 Debian sources with `non-free-firmware`, and partitioning defaults to ext4 with zram only (a swap file is optional). The boot loader packages come from a pool on the ISO, so installs work offline. |
-| `linbox-developer` | app | Developer Setup GUI plus profile definitions (Phase 3). |
+| `linbox-developer` | app | Developer Setup: the `linbox-developer` command, the four profiles (web, python, android, flutter; TOML in `/usr/share/linbox-developer/profiles`) and a pkexec root helper. The GUI comes next (Phase 3). |
 | `linbox-hardware` | data + config | Per-model quirks keyed on DMI, the hardware DB snapshot (Phase 4). |
 | *(future)* `linbox-desktop-focus` | meta | Hyprland edition, reusing `linbox-base` and `linbox-branding`. |
 
@@ -228,8 +228,15 @@ manifest.
   **declarative profiles**. Each step says what it installs, where from, and
   how to undo it.
   - Privileged steps go through `pkexec` with narrow polkit actions.
-  - User-space toolchains (fnm, uv, SDKMAN, Flutter) install as the user.
+  - User-space toolchains (fnm, uv, Flutter, Android Studio) install as the user.
   - Downloads are verified. There is no `curl | sudo bash`.
+  - Done in M3: the profile format and the `linbox-developer` command
+    (linbox-developer(1)). Steps are `apt`, `apt-repo` (key shipped in the
+    package, fingerprint pinned), `download` (fixed version, size and SHA-256)
+    and `file`. The root helper only installs what the shipped profiles list,
+    and records which packages it added so uninstall never removes one the
+    system had. Java comes from Debian's `openjdk-21-jdk`, not SDKMAN, whose
+    only installer is a script piped to bash.
 - **Updates:** `linbox update` wraps apt with pre-flight checks (disk, repo
   health, held/broken packages, AC power) and a post-update migration run.
   It shows the plan first, and a package is removed only when the user types

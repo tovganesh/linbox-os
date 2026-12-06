@@ -55,6 +55,17 @@ container:
     `non-free-firmware` and keep the Linbox source
 - purges `linbox-system`: the system migration state and units go, users'
   migration state stays
+- `linbox-developer` (its unit tests run at build time: the profile format, plans,
+  install, retry, licenses, uninstall, and the root helper's package records):
+  - the four shipped profiles load, and every Debian package they name resolves
+  - the shipped Microsoft key has the fingerprint the profiles pin, and the
+    polkit action allows only the helper, for administrators
+  - a test profile installs for real as a user, with the helper run through
+    `sudo` and a download served over HTTPS from a local server; a bad download
+    fails the step, and the same command retries from it
+  - uninstall removes the new package, the tool, its link and its `.bashrc`
+    block, and keeps a package the system already had; purge removes only the
+    helper's state
 
 [`apt/test-repo`](apt/test-repo) tests the APT repository tooling with a
 throwaway key (see [docs/apt-repository.md](../docs/apt-repository.md)).

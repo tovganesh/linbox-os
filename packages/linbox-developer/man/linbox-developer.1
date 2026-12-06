@@ -1,0 +1,209 @@
+.TH LINBOX-DEVELOPER 1 "December 2026" "linbox-developer 0.1.0" "Linbox OS"
+.SH NAME
+linbox-developer \- install developer profiles on Linbox OS
+.SH SYNOPSIS
+.B linbox-developer list
+.RB [ \-\-json ]
+.br
+.B linbox-developer show
+.I PROFILE
+.RB [ \-\-json ]
+.br
+.B linbox-developer install
+.I PROFILE
+.RB [ \-\-with
+.IR OPTION ]...
+.RB [ \-\-dry\-run ]
+.RB [ \-\-yes ]
+.br
+.B linbox-developer uninstall
+.I PROFILE
+.RB [ \-\-yes ]
+.br
+.B linbox-developer status
+.RB [ \-\-json ]
+.SH DESCRIPTION
+.B linbox-developer
+installs a ready-made developer setup (a
+.IR profile )
+and can undo it again. Each profile is a list of steps; each step says what it
+installs, where it comes from and how it is undone, and
+.B show
+prints all of that before anything is installed.
+.PP
+Run it as your own user, not as root. Tools are installed in your home. Debian
+packages and APT repositories need root: for those steps it runs
+.B linbox-developer-helper
+through
+.BR pkexec (1),
+which asks for an administrator's password. The helper only installs what the
+profiles shipped in
+.I /usr/share/linbox-developer/profiles
+list.
+.SH PROFILES
+.TP
+.B web
+git, build tools, and Node.js LTS through fnm.
+.TP
+.B python
+Python headers and build tools, and uv.
+.TP
+.B android
+OpenJDK 21 from Debian, and Android Studio.
+.TP
+.B flutter
+The Flutter SDK and what it needs for Linux desktop apps. Requires
+.BR android ,
+which is installed first.
+.PP
+Every profile has the option
+.BR vscode :
+Visual Studio Code from Microsoft's APT repository, with its telemetry turned off.
+.SH COMMANDS
+.TP
+.B list
+The profiles and whether each is installed.
+.TP
+.B show \fIPROFILE\fR
+Every step: what it installs, from where (package names, repository and key
+fingerprint, or download URL, size and SHA-256), any license, and what
+.B uninstall
+does about it.
+.TP
+.B install \fIPROFILE\fR
+Install the profile, after the profiles it requires. It shows the plan and asks
+first (\fB\-\-yes\fR: do not ask). A license, such as Android Studio's, must
+always be accepted by typing
+.BR yes ;
+.B \-\-yes
+never accepts one. Steps already done are skipped, so after a failure the same
+command retries from the failed step.
+.B \-\-with
+.I OPTION
+also installs an optional part;
+.B \-\-dry\-run
+shows the plan only.
+.TP
+.B uninstall \fIPROFILE\fR
+Undo the profile's steps, last first. A step another installed profile also has
+is kept. It refuses while another installed profile requires this one. Profiles
+installed because this one required them stay installed.
+.TP
+.B status
+Which profiles are installed, and the last failure, if any.
+.SH WHAT EACH KIND OF STEP DOES
+.TP
+.B apt
+Installs Debian packages with
+.BR "apt-get install \-\-no\-remove" .
+Packages that were not installed before are recorded in
+.I /var/lib/linbox-developer/state.json
+for your user and the step. Uninstalling removes a package only if it was
+installed by this step, no other user or step still uses it, and removing it
+would remove nothing else; otherwise it is kept and nothing is removed.
+Packages you already had are never removed. Nothing is purged and
+.B autoremove
+is never run.
+.TP
+.B apt-repo
+Writes
+.IR /etc/apt/sources.list.d/linbox-developer-STEP.sources ,
+signed by a key shipped in
+.I /usr/share/linbox-developer/keys
+(its fingerprint is in the profile and checked by the package's tests). If the
+repository is already configured in another file, that one is used and nothing
+is added. Vendor repositories get Debian's codename, not Linbox's.
+.TP
+.B download
+Downloads one fixed file over HTTPS into
+.IR ~/.cache/linbox-developer ,
+checks its size and SHA-256 (a mismatch deletes it and fails the step), and
+unpacks it into
+.IR ~/.local/share/linbox-developer/STEP .
+Its commands are linked into
+.IR ~/.local/bin ;
+an existing file there that Linbox did not make is never replaced. Some tools
+also add a marked block to
+.I ~/.bashrc
+or a menu entry. Uninstalling removes exactly these. The verified download stays
+in the cache; delete
+.I ~/.cache/linbox-developer
+to free the space.
+.TP
+.B file
+Writes a config file in your home only if it does not exist. Uninstalling
+deletes it only if it is unchanged.
+.SH FILES
+.TP
+.I /usr/share/linbox-developer/profiles/*.toml
+The profiles. The format is TOML: top-level
+.BR id ,
+.BR name ,
+.BR description ,
+optional
+.BR requires ,
+.B arch
+(default amd64) and
+.BR notes ,
+then one
+.B [[step]]
+table per step with
+.BR id ,
+.BR kind ,
+.BR summary ,
+optional
+.B optional
+(an option name) and
+.B license
+.RB ( name ,
+.BR url ),
+and the keys of its kind:
+.B apt
+.RB ( packages ,
+.BR debconf ),
+.B apt-repo
+.RB ( uris ,
+.BR suites ,
+.BR components ,
+.BR architectures ,
+.BR key ,
+.BR fingerprints ),
+.B download
+.RB ( url ,
+.BR sha256 ,
+.BR size ,
+.BR version ,
+.BR strip ,
+.BR links ,
+.BR env ,
+.BR bashrc ,
+.BR post ,
+.BR desktop ),
+.B file
+.RB ( path ,
+.BR content ,
+.BR note_if_exists ).
+Unknown keys are errors. A step id used in several profiles must be defined the
+same way in each.
+.TP
+.I ~/.local/state/linbox/developer/state.json
+What was installed for you, so that uninstall undoes only that.
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+A step failed. Run the same command again to retry from it.
+.TP
+.B 2
+Usage error, unknown profile, or an invalid profile file.
+.TP
+.B 4
+Stopped before changing anything: the answer was no, a license was not
+accepted, there was no terminal to ask in, it ran as root, the architecture is
+not supported, or another profile requires this one.
+.SH SEE ALSO
+.BR linbox (1),
+.BR pkexec (1),
+.BR apt-get (8)

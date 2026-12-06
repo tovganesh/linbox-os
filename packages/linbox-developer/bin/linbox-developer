@@ -1,0 +1,8 @@
+#!/usr/bin/python3 -IB
+"""linbox-developer: Linbox OS Developer Setup. See linbox-developer(1)."""
+import sys
+
+sys.path.insert(0, "/usr/lib/linbox-developer")
+from linbox_developer.main import main  # noqa: E402
+
+sys.exit(main())

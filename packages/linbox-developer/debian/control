@@ -1,0 +1,26 @@
+Source: linbox-developer
+Section: devel
+Priority: optional
+Maintainer: Linbox OS Developers <os@linbox.in>
+Build-Depends: debhelper-compat (= 13), python3:any <!nocheck>
+Standards-Version: 4.7.2
+Homepage: https://github.com/tovganesh/linbox-os
+Rules-Requires-Root: no
+
+Package: linbox-developer
+Architecture: all
+Depends: python3 (>= 3.11), pkexec, apt (>= 3.0), ca-certificates, ${misc:Depends}
+Description: Linbox OS Developer Setup profiles
+ The linbox-developer command installs ready-made developer setups on Linbox
+ OS, and undoes them:
+  * web: git, build tools, and Node.js LTS through fnm;
+  * python: Python headers and build tools, and uv;
+  * android: OpenJDK 21 and Android Studio;
+  * flutter: the Flutter SDK and its Linux desktop build dependencies.
+ .
+ Each profile is a declarative list of steps that say what they install,
+ where it comes from and how it is undone. Debian packages and vendor APT
+ repositories are installed through a small root helper run with pkexec;
+ downloads are fixed versions checked against their SHA-256 and unpacked in
+ the user's home. Visual Studio Code is an option, with its telemetry turned
+ off.

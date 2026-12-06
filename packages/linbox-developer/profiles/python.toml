@@ -1,0 +1,61 @@
+# Linbox developer profile: Python. Format: linbox-developer(1).
+id = "python"
+name = "Python"
+description = "uv (Python versions, projects and tools), Python headers and build tools"
+notes = [
+    "Start a project with: uv init. Other Python versions: uv python install 3.12.",
+]
+
+[[step]]
+id = "python-packages"
+kind = "apt"
+summary = "Python headers, venv and the tools C extensions build with"
+packages = ["git", "build-essential", "python3-dev", "python3-venv"]
+
+[[step]]
+id = "uv"
+kind = "download"
+summary = "uv 0.13.13, Astral's Python package and project manager"
+version = "0.13.13"
+url = "https://github.com/astral-sh/uv/releases/download/0.13.13/uv-x86_64-unknown-linux-gnu.tar.gz"
+sha256 = "f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9"
+size = 17316400
+strip = 1
+links = { uv = "uv", uvx = "uvx" }
+
+# Optional: Visual Studio Code (install with --with vscode). The same three steps are in
+# every profile; they are installed once and removed with the last profile that has them.
+[[step]]
+id = "vscode-repo"
+kind = "apt-repo"
+optional = "vscode"
+summary = "Microsoft's APT repository for Visual Studio Code"
+uris = ["https://packages.microsoft.com/repos/code"]
+suites = ["stable"]
+components = ["main"]
+architectures = ["amd64"]
+key = "microsoft.asc"
+fingerprints = ["BC528686B50D79E339D3721CEB3E94ADBE1229CF"]
+
+[[step]]
+id = "vscode"
+kind = "apt"
+optional = "vscode"
+summary = "Visual Studio Code"
+packages = ["code"]
+# The code package would otherwise add a second copy of Microsoft's repository.
+debconf = ["code code/add-microsoft-repo boolean false"]
+license = { name = "the Visual Studio Code license", url = "https://code.visualstudio.com/license" }
+
+[[step]]
+id = "vscode-telemetry"
+kind = "file"
+optional = "vscode"
+summary = "Turn off VS Code's telemetry (it is on by default)"
+path = "~/.config/Code/User/settings.json"
+content = """
+{
+    "telemetry.telemetryLevel": "off"
+}
+"""
+note_if_exists = 'Linbox did not change your VS Code settings. To turn telemetry off, add "telemetry.telemetryLevel": "off" to them.'
