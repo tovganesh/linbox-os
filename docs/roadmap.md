@@ -29,7 +29,7 @@ IDs (D1…) and risk IDs (R1…) refer to [architecture.md](architecture.md).
   - the installed system contains the test package
   - two builds produce identical package manifests
 
-## M2 — First bootable Linbox ISO (Phase 2b) — in progress
+## M2 — First bootable Linbox ISO (Phase 2b) — done
 
 - Packages: `linbox-keyring`, `linbox-repository`, `linbox-base`,
   `linbox-branding` (first pass), `linbox-desktop-settings` (first pass),
@@ -41,8 +41,8 @@ IDs (D1…) and risk IDs (R1…) refer to [architecture.md](architecture.md).
   Debian sources with `non-free-firmware`, ext4 without a swap partition,
   first-pass branding, boot loader packages in a pool on the ISO for offline
   installs), and `linbox-branding` (first pass: wallpaper, lock screen,
-  login and GRUB backgrounds, console banner; boot menu named "Linbox OS
-  GNU/Linux" while GRUB stays in `/EFI/debian`), and
+  login and GRUB backgrounds, console banner and login message; boot menu
+  named "Linbox OS GNU/Linux" while GRUB stays in `/EFI/debian`), and
   `linbox-desktop-settings` (first pass: Linbox logo on the About page and
   the SDDM login screen, default Konsole profile). Debian already enables the
   weekly `fstrim.timer`.
@@ -57,7 +57,9 @@ IDs (D1…) and risk IDs (R1…) refer to [architecture.md](architecture.md).
   clean, and `linbox doctor` output is accurate. Tested on every ISO change by
   the `install-test` CI job (Calamares driven by keyboard in QEMU/OVMF, offline,
   then the installed system); encryption and other hypervisors are manual
-  ([tests/README.md](../tests/README.md)).
+  ([tests/README.md](../tests/README.md)). Met: the install test passed in CI
+  (PR #10), and the wrap-up PR that closed M2 fixed what it turned up
+  (`hwclock` for the installer's hardware-clock step, a Linbox `/etc/motd`).
 
 ## M3 — Developer experience (Phase 3)
 

@@ -10,6 +10,12 @@ if [ "$1" = configure ]; then
 	if command -v update-grub >/dev/null && [ -e /boot/grub/grub.cfg ]; then
 		update-grub || echo "W: update-grub failed; run it to show the new GRUB background" >&2
 	fi
+	# /etc/motd belongs to the admin (base-files only creates it). Replace it only
+	# while it is missing or still Debian's unchanged text.
+	if [ ! -e /etc/motd ] || cmp -s /etc/motd /usr/share/base-files/motd; then
+		cp /usr/share/linbox-branding/motd /etc/motd.linbox-new
+		mv /etc/motd.linbox-new /etc/motd
+	fi
 fi
 
 #DEBHELPER#
