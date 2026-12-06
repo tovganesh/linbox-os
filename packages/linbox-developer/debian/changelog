@@ -1,0 +1,8 @@
+linbox-developer (0.1.0) trixie-testing; urgency=medium
+
+  * Initial release: the linbox-developer command, the declarative profile
+    format (TOML), a pkexec root helper limited to the shipped profiles'
+    packages and repositories, and four profiles: web, python, android and
+    flutter, each with Visual Studio Code as an option.
+
+ -- Linbox OS Developers <os@linbox.in>  Sun, 06 Dec 2026 00:00:00 +0000

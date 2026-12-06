@@ -1,0 +1,63 @@
+# Linbox developer profile: Java and Android. Format: linbox-developer(1).
+id = "android"
+name = "Java & Android"
+description = "OpenJDK 21 from Debian and Android Studio"
+notes = [
+    "Start Android Studio from the menu. Its first start sets up the Android SDK in ~/Android/Sdk; Google's SDK licenses are accepted there.",
+]
+
+[[step]]
+id = "android-packages"
+kind = "apt"
+summary = "OpenJDK 21 (Debian) and git"
+packages = ["openjdk-21-jdk", "git"]
+
+[[step]]
+id = "android-studio"
+kind = "download"
+summary = "Android Studio Rabbit 2 (2026.2.2 Patch 3)"
+version = "2026.2.2.11"
+url = "https://edgedl.me.gvt1.com/android/studio/ide-zips/2026.2.2.11/android-studio-rabbit2-patch3-linux.tar.gz"
+sha256 = "1c7ccf6dbb0ac6376e3b15e536096f1878621b4b5586d81e22510cd835f1438d"
+size = 1589631566
+strip = 1
+links = { studio = "bin/studio.sh" }
+license = { name = "the Android Studio and SDK terms", url = "https://developer.android.com/studio/terms" }
+desktop = { name = "Android Studio", comment = "Android development environment", exec = "{dir}/bin/studio.sh %f", icon = "{dir}/bin/studio.svg", categories = "Development;IDE;" }
+
+# Optional: Visual Studio Code (install with --with vscode). The same three steps are in
+# every profile; they are installed once and removed with the last profile that has them.
+[[step]]
+id = "vscode-repo"
+kind = "apt-repo"
+optional = "vscode"
+summary = "Microsoft's APT repository for Visual Studio Code"
+uris = ["https://packages.microsoft.com/repos/code"]
+suites = ["stable"]
+components = ["main"]
+architectures = ["amd64"]
+key = "microsoft.asc"
+fingerprints = ["BC528686B50D79E339D3721CEB3E94ADBE1229CF"]
+
+[[step]]
+id = "vscode"
+kind = "apt"
+optional = "vscode"
+summary = "Visual Studio Code"
+packages = ["code"]
+# The code package would otherwise add a second copy of Microsoft's repository.
+debconf = ["code code/add-microsoft-repo boolean false"]
+license = { name = "the Visual Studio Code license", url = "https://code.visualstudio.com/license" }
+
+[[step]]
+id = "vscode-telemetry"
+kind = "file"
+optional = "vscode"
+summary = "Turn off VS Code's telemetry (it is on by default)"
+path = "~/.config/Code/User/settings.json"
+content = """
+{
+    "telemetry.telemetryLevel": "off"
+}
+"""
+note_if_exists = 'Linbox did not change your VS Code settings. To turn telemetry off, add "telemetry.telemetryLevel": "off" to them.'

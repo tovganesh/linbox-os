@@ -32,6 +32,12 @@
 #      upload; the helpers write deb822 Debian sources with non-free-firmware
 #   9. purging linbox-system removes the system migration state and its units, and
 #      leaves users' migration state alone
+#  10. linbox-developer: the shipped profiles load, their Debian packages resolve, the
+#      Microsoft key has the pinned fingerprint and the polkit action names the helper;
+#      a test profile installs for real as a user (helper through sudo, a download over
+#      HTTPS from a local server), a bad download fails and the same command retries
+#      from it, and uninstall removes exactly what was installed (never a package the
+#      system already had); purge removes the helper's state
 set -euo pipefail
 
 SRC=$(cd "$(dirname "$0")/../.." && pwd -P)
@@ -82,10 +88,11 @@ sha_debian=$(sha256sum /usr/lib/os-release | cut -d' ' -f1)
 sha_issue=$(cat /etc/issue /etc/issue.net | sha256sum)
 cmp -s /etc/motd /usr/share/base-files/motd || fail "the container's /etc/motd is not Debian's default"
 # Everything but the desktop meta-package (step 7 resolves it without installing Plasma),
-# the desktop settings (step 6: they need Plasma's SDDM theme) and the live-only
-# installer config (step 8 checks it unpacked).
+# the desktop settings (step 6: they need Plasma's SDDM theme), the live-only
+# installer config (step 8 checks it unpacked) and Developer Setup (step 10).
 mapfile -t base_debs < <(find "$T/debs" -name 'linbox-*.deb' ! -name 'linbox-desktop_*' \
-	! -name 'linbox-desktop-settings_*' ! -name 'linbox-installer-config_*' | sort)
+	! -name 'linbox-desktop-settings_*' ! -name 'linbox-installer-config_*' \
+	! -name 'linbox-developer_*' | sort)
 DEBIAN_FRONTEND=noninteractive apt-get install -y -q "${base_debs[@]}" >/dev/null
 id="$(osval /etc/os-release ID) $(osval /etc/os-release ID_LIKE) $(osval /etc/os-release VERSION_CODENAME)"
 [ "$id" = "linbox debian trixie" ] || fail "os-release says: $id"
@@ -462,5 +469,135 @@ apt-get purge -y -q linbox-system >/dev/null
 [ ! -e /etc/systemd/user/default.target.wants/linbox-migrate-user.service ] || fail "purge left the user unit enabled"
 [ -e /home/lbxuser/.local/state/linbox/migrations/applied ] || fail "purge touched a user's migration state"
 pass "purge removes the system migration state and units, and leaves users' state alone"
+
+echo "==> 10. linbox-developer"
+DEBIAN_FRONTEND=noninteractive apt-get install -y -q "$T"/debs/linbox-developer_*.deb sudo gpg openssl >/dev/null
+lbd_share=/usr/share/linbox-developer
+# Installed, not just known to dpkg (a removed package's conffiles keep it listed).
+installed() { [ "$(dpkg-query -W -f '${db:Status-Status}' "$1" 2>/dev/null)" = installed ]; }
+lbd_helper=/usr/libexec/linbox-developer/linbox-developer-helper
+[ "$(linbox-developer list --json | jq -r '[.[].id] | join(" ")')" = "android flutter python web" ] ||
+	fail "linbox-developer list does not show the four profiles"
+linbox-developer show flutter | grep -q "Requires: android" || fail "flutter does not require android"
+# Every Debian package the shipped profiles install exists (VS Code comes from Microsoft).
+mapfile -t lbd_pkgs < <(python3 - "$lbd_share/profiles" <<'PY'
+import sys, tomllib, pathlib
+for f in sorted(pathlib.Path(sys.argv[1]).glob("*.toml")):
+    for s in tomllib.loads(f.read_text())["step"]:
+        if s["kind"] == "apt" and s["id"] != "vscode":
+            print("\n".join(s["packages"]))
+PY
+)
+apt-get -s install "${lbd_pkgs[@]}" >/dev/null || fail "the profiles' Debian packages do not resolve"
+pass "the four profiles load and their ${#lbd_pkgs[@]} Debian packages resolve"
+fpr=$(gpg --show-keys --with-colons "$lbd_share/keys/microsoft.asc" | awk -F: '$1 == "fpr" {print $10; exit}')
+grep -q "fingerprints = \[\"$fpr\"\]" "$lbd_share/profiles/web.toml" ||
+	fail "microsoft.asc ($fpr) is not the key the profiles pin"
+python3 - /usr/share/polkit-1/actions/in.linbox.developer.policy "$lbd_helper" <<'PY' ||
+import sys, xml.etree.ElementTree as ET
+a = ET.parse(sys.argv[1]).getroot().find("action")
+paths = [x.text for x in a.findall("annotate") if x.get("key") == "org.freedesktop.policykit.exec.path"]
+assert a.get("id") == "in.linbox.developer.helper" and paths == [sys.argv[2]], paths
+assert a.find("defaults/allow_active").text == "auth_admin_keep"
+PY
+	fail "the polkit action does not name the helper with admin authentication"
+pass "the Microsoft key has the pinned fingerprint; polkit allows only the helper, for admins"
+
+# A test profile, installed for real by a user. Its download comes from a local HTTPS
+# server whose throwaway CA the system trusts for the duration of this step.
+useradd -m lbxdev
+echo "lbxdev ALL=(root) NOPASSWD: $lbd_helper" > /etc/sudoers.d/lbxdev
+runuser -u lbxdev -- "$lbd_helper" apt-install web web-packages >/dev/null 2>&1 && fail "the helper ran without root"
+www=$T/www
+mkdir -p "$www/tool-1.0/bin"
+cat > "$www/tool-1.0/bin/lbxtool" <<'TOOL'
+#!/bin/sh
+case $1 in
+setup) mkdir -p "$LBXTOOL_HOME" && echo ok > "$LBXTOOL_HOME/setup-done" ;;
+*) echo "lbxtool works" ;;
+esac
+TOOL
+chmod 755 "$www/tool-1.0/bin/lbxtool"
+tar -C "$www" -czf "$www/good.tar.gz" tool-1.0
+cp "$www/good.tar.gz" "$www/tool.tar.gz"
+printf 'x' >> "$www/tool.tar.gz"  # served first: same size + 1, so the download fails
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=downloads.test \
+	-addext subjectAltName=DNS:downloads.test -keyout "$T/key.pem" -out "$T/cert.pem" 2>/dev/null
+cp "$T/cert.pem" /usr/local/share/ca-certificates/linbox-test.crt
+update-ca-certificates >/dev/null 2>&1
+echo "127.0.0.1 downloads.test" >> /etc/hosts
+python3 - "$www" "$T/cert.pem" "$T/key.pem" <<'PY' &
+import functools, http.server, ssl, sys
+ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+ctx.load_cert_chain(sys.argv[2], sys.argv[3])
+h = functools.partial(http.server.SimpleHTTPRequestHandler, directory=sys.argv[1])
+srv = http.server.HTTPServer(("127.0.0.1", 443), h)
+srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
+srv.serve_forever()
+PY
+www_pid=$!
+! installed hello || fail "hello is already installed"
+installed jq || fail "jq is not installed"
+cat > "$lbd_share/profiles/lbxtest.toml" <<TOML
+id = "lbxtest"
+name = "Test"
+description = "test profile"
+
+[[step]]
+id = "lbxtest-packages"
+kind = "apt"
+summary = "a new package and one the system already has"
+packages = ["hello", "jq"]
+
+[[step]]
+id = "lbxtool"
+kind = "download"
+summary = "the test tool"
+version = "1.0"
+url = "https://downloads.test/tool.tar.gz"
+sha256 = "$(sha256sum "$www/good.tar.gz" | cut -d' ' -f1)"
+size = $(stat -c %s "$www/good.tar.gz")
+strip = 1
+links = { lbxtool = "bin/lbxtool" }
+env = { LBXTOOL_HOME = "{dir}/data" }
+bashrc = 'export LBXTOOL_READY=1'
+post = [["{dir}/bin/lbxtool", "setup"]]
+TOML
+for _ in 1 2 3 4 5 6 7 8 9 10; do curl -fsS -o /dev/null https://downloads.test/good.tar.gz 2>/dev/null && break; sleep 0.5; done
+lbd() { runuser -u lbxdev -- linbox-developer --sudo "$@"; }
+rc=0; lbd install lbxtest --yes > "$T/lbd1" 2>&1 || rc=$?
+[ $rc -eq 1 ] || { cat "$T/lbd1"; fail "a bad download did not fail the install (status $rc)"; }
+grep -q "expected $(stat -c %s "$www/good.tar.gz")" "$T/lbd1" || { cat "$T/lbd1"; fail "no size error shown"; }
+installed hello || fail "the apt step before the failure did not install hello"
+lbd status | grep -q "^lbxtest *incomplete" || fail "status does not show the failed install"
+cp "$www/good.tar.gz" "$www/tool.tar.gz"
+lbd install lbxtest --yes > "$T/lbd2" 2>&1 || { cat "$T/lbd2"; fail "the retry failed"; }
+grep -q "done     lbxtest-packages" "$T/lbd2" || { cat "$T/lbd2"; fail "the retry did not skip the done step"; }
+h=/home/lbxdev
+[ "$(runuser -u lbxdev -- "$h/.local/bin/lbxtool")" = "lbxtool works" ] || fail "lbxtool is not linked"
+[ -s "$h/.local/share/linbox-developer/lbxtool/data/setup-done" ] || fail "the post command did not run with the step's env"
+# shellcheck disable=SC2016 # expanded by the user's shell
+runuser -u lbxdev -- bash -ic '[ "$LBXTOOL_READY" = 1 ]' 2>/dev/null || fail "the .bashrc block does not work"
+[ "$(jq -c '.packages' /var/lib/linbox-developer/state.json)" = '{"hello":["'"$(id -u lbxdev)"':lbxtest-packages"]}' ] ||
+	fail "the helper did not record exactly the new package: $(cat /var/lib/linbox-developer/state.json)"
+pass "a profile installs as the user; a bad download fails the step and the same command retries from it"
+cp /home/lbxdev/.bashrc "$T/bashrc-installed"
+lbd uninstall lbxtest --yes > "$T/lbd3" 2>&1 || { cat "$T/lbd3"; fail "uninstall failed"; }
+! installed hello || fail "uninstall left hello"
+installed jq || fail "uninstall removed jq, which the system had before"
+[ ! -e "$h/.local/bin/lbxtool" ] || fail "uninstall left the tool's link"
+[ ! -e "$h/.local/share/linbox-developer/lbxtool" ] || fail "uninstall left the tool"
+! grep -q linbox-developer "$h/.bashrc" || fail "uninstall left the .bashrc block"
+cmp -s "$h/.bashrc" /etc/skel/.bashrc || fail "uninstall changed the rest of .bashrc"
+[ "$(lbd status --json | jq -r '.profiles[] | select(.id == "lbxtest") | .state')" = "not installed" ] ||
+	fail "status still shows lbxtest"
+pass "uninstall removes exactly what the profile added, and keeps a package the system had"
+kill "$www_pid"
+rm -f "$lbd_share/profiles/lbxtest.toml" /usr/local/share/ca-certificates/linbox-test.crt /etc/sudoers.d/lbxdev
+update-ca-certificates --fresh >/dev/null 2>&1
+apt-get purge -y -q linbox-developer >/dev/null
+[ ! -e /var/lib/linbox-developer ] || fail "purge left /var/lib/linbox-developer"
+[ -e "$h/.local/state/linbox/developer/state.json" ] || fail "purge touched a user's state"
+pass "purge removes the helper's state and leaves users' state alone"
 
 echo "All package tests passed."

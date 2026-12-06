@@ -1,0 +1,11 @@
+#!/bin/sh
+# Purge removes the helper's record of what it installed. The packages and
+# repositories themselves are left alone: removing them is `linbox-developer
+# uninstall`, run by each user. Users' own state stays in their homes.
+set -e
+
+if [ "$1" = purge ]; then
+	rm -rf /var/lib/linbox-developer
+fi
+
+#DEBHELPER#

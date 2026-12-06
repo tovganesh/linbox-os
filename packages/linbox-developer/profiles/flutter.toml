@@ -1,0 +1,66 @@
+# Linbox developer profile: Flutter. Format: linbox-developer(1).
+id = "flutter"
+name = "Flutter"
+description = "The Flutter SDK, for Android and Linux desktop apps"
+requires = ["android"]
+notes = [
+    "Check the setup with: flutter doctor. Flutter's analytics are turned off; flutter --enable-analytics turns them on.",
+]
+
+[[step]]
+id = "flutter-packages"
+kind = "apt"
+summary = "What Flutter needs to build Linux desktop apps"
+packages = ["git", "curl", "unzip", "xz-utils", "zip", "libglu1-mesa", "clang", "cmake", "ninja-build",
+            "pkg-config", "libgtk-3-dev", "liblzma-dev", "libstdc++-14-dev"]
+
+[[step]]
+id = "flutter"
+kind = "download"
+summary = "Flutter 3.50.2 (stable), with Dart 3.14.2"
+version = "3.50.2"
+url = "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.2-stable.tar.xz"
+sha256 = "7a625ddf6a3370342e36e9a8b81092150f02455457ba81a17286e1ad0fd71462"
+size = 1520225096
+strip = 1
+links = { flutter = "bin/flutter", dart = "bin/dart" }
+# Flutter and Dart send usage analytics by default: Linbox turns them off (no telemetry without consent).
+env = { FLUTTER_SUPPRESS_ANALYTICS = "true" }
+post = [["{dir}/bin/flutter", "--disable-analytics"], ["{dir}/bin/dart", "--disable-analytics"]]
+
+# Optional: Visual Studio Code (install with --with vscode). The same three steps are in
+# every profile; they are installed once and removed with the last profile that has them.
+[[step]]
+id = "vscode-repo"
+kind = "apt-repo"
+optional = "vscode"
+summary = "Microsoft's APT repository for Visual Studio Code"
+uris = ["https://packages.microsoft.com/repos/code"]
+suites = ["stable"]
+components = ["main"]
+architectures = ["amd64"]
+key = "microsoft.asc"
+fingerprints = ["BC528686B50D79E339D3721CEB3E94ADBE1229CF"]
+
+[[step]]
+id = "vscode"
+kind = "apt"
+optional = "vscode"
+summary = "Visual Studio Code"
+packages = ["code"]
+# The code package would otherwise add a second copy of Microsoft's repository.
+debconf = ["code code/add-microsoft-repo boolean false"]
+license = { name = "the Visual Studio Code license", url = "https://code.visualstudio.com/license" }
+
+[[step]]
+id = "vscode-telemetry"
+kind = "file"
+optional = "vscode"
+summary = "Turn off VS Code's telemetry (it is on by default)"
+path = "~/.config/Code/User/settings.json"
+content = """
+{
+    "telemetry.telemetryLevel": "off"
+}
+"""
+note_if_exists = 'Linbox did not change your VS Code settings. To turn telemetry off, add "telemetry.telemetryLevel": "off" to them.'

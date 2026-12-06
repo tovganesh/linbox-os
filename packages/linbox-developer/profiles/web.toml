@@ -1,0 +1,63 @@
+# Linbox developer profile: web development. Format: linbox-developer(1).
+id = "web"
+name = "Web"
+description = "Node.js (LTS, through fnm), git and build tools"
+notes = [
+    "node and npm are set up in new terminals (bash). Other versions: fnm install 24, fnm use 24.",
+]
+
+[[step]]
+id = "web-packages"
+kind = "apt"
+summary = "git and the tools native npm modules build with"
+packages = ["git", "build-essential", "python3"]
+
+[[step]]
+id = "fnm"
+kind = "download"
+summary = "fnm 1.39.0, the Node.js version manager, and the current Node.js LTS"
+version = "1.39.0"
+url = "https://github.com/Schniz/fnm/releases/download/v1.39.0/fnm-linux.zip"
+sha256 = "7807664f39d39fc518da1c35ba0181e4b3267603c4b1dedeb4b5fc6ae440a224"
+size = 3360953
+links = { fnm = "fnm" }
+env = { FNM_DIR = "{dir}/node" }
+bashrc = 'eval "$({dir}/fnm env --use-on-cd --shell bash)"'
+post = [["{dir}/fnm", "install", "--lts"]]
+
+# Optional: Visual Studio Code (install with --with vscode). The same three steps are in
+# every profile; they are installed once and removed with the last profile that has them.
+[[step]]
+id = "vscode-repo"
+kind = "apt-repo"
+optional = "vscode"
+summary = "Microsoft's APT repository for Visual Studio Code"
+uris = ["https://packages.microsoft.com/repos/code"]
+suites = ["stable"]
+components = ["main"]
+architectures = ["amd64"]
+key = "microsoft.asc"
+fingerprints = ["BC528686B50D79E339D3721CEB3E94ADBE1229CF"]
+
+[[step]]
+id = "vscode"
+kind = "apt"
+optional = "vscode"
+summary = "Visual Studio Code"
+packages = ["code"]
+# The code package would otherwise add a second copy of Microsoft's repository.
+debconf = ["code code/add-microsoft-repo boolean false"]
+license = { name = "the Visual Studio Code license", url = "https://code.visualstudio.com/license" }
+
+[[step]]
+id = "vscode-telemetry"
+kind = "file"
+optional = "vscode"
+summary = "Turn off VS Code's telemetry (it is on by default)"
+path = "~/.config/Code/User/settings.json"
+content = """
+{
+    "telemetry.telemetryLevel": "off"
+}
+"""
+note_if_exists = 'Linbox did not change your VS Code settings. To turn telemetry off, add "telemetry.telemetryLevel": "off" to them.'

@@ -1,0 +1,6 @@
+bin/linbox-developer usr/bin/
+libexec/linbox-developer-helper usr/libexec/linbox-developer/
+lib/linbox_developer/*.py usr/lib/linbox-developer/linbox_developer/
+profiles/*.toml usr/share/linbox-developer/profiles/
+keys/*.asc usr/share/linbox-developer/keys/
+polkit/in.linbox.developer.policy usr/share/polkit-1/actions/
