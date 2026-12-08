@@ -1,3 +1,21 @@
+linbox-developer (0.2.1) trixie-testing; urgency=medium
+
+  * Developer Setup: Alt shortcuts for Install, Uninstall, Retry, Close,
+    Details, Accept and Decline; Enter accepts a plan; the profile list has
+    the keyboard focus at start.
+  * Uninstall puts the system back as it was (found by the M3 exit test):
+    - the dependencies an apt step brought in are recorded and removed once
+      no Developer Setup step uses them; Recommends of the system's own
+      packages do not keep them (Linbox installs without Recommends, so
+      those were unsatisfied before); other unneeded packages are left alone;
+    - packages that were installed as dependencies before are marked as
+      automatically installed again (apt marks them manual on install);
+    - removing a step's packages may take its own dependencies with them, so
+      uninstalling flutter is no longer refused;
+    - empty directories Developer Setup created in the home are removed.
+
+ -- Linbox OS Developers <os@linbox.in>  Tue, 08 Dec 2026 00:00:00 +0000
+
 linbox-developer (0.2.0) trixie-testing; urgency=medium
 
   * New package linbox-developer-setup: Developer Setup, the Qt (PySide6) app

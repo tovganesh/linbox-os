@@ -11,7 +11,8 @@ It does only four things, each for a step of a profile shipped in
 What it installed is recorded in /var/lib/linbox-developer/state.json, per user and
 step ("1000:python-packages"), so a package one user's profile needs is never
 removed by another user's uninstall, and a package that was there before is never
-removed at all.
+removed at all. The dependencies an install brought in are recorded too, and removed
+once nothing needs them (and only those: other unneeded packages are left alone).
 
 Exit codes: 0 done; 1 apt failed; 2 usage; 4 refused, nothing changed.
 """
@@ -31,6 +32,11 @@ APT_ENV = {"DEBIAN_FRONTEND": "noninteractive"}
 DPKG_OPTS = ["-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold",
              "-o", "DPkg::Lock::Timeout=120"]
 REMV = re.compile(r"^Remv (\S+)", re.M)
+
+
+def _name(p):
+    """A package name without its native :arch suffix, as dpkg-query ${Package} gives it."""
+    return p.split(":", 1)[0]
 
 
 def caller_uid():
@@ -59,6 +65,8 @@ class Helper:
             data = {}
         data.setdefault("packages", {})
         data.setdefault("repos", {})
+        data.setdefault("deps", {})
+        data.setdefault("marked", {})
         return data
 
     def save(self, data):
@@ -71,36 +79,92 @@ class Helper:
         return "%d:%s" % (self.uid, step_id)
 
     # --- apt ---------------------------------------------------------------------
-    def installed(self, packages):
-        rc, out = self.env.run(["dpkg-query", "-W", "-f", "${Package}\t${db:Status-Status}\n"] + packages)
-        found = {}
+    def installed(self, packages=None):
+        """The installed packages among `packages`, or all installed packages if None."""
+        rc, out = self.env.run(["dpkg-query", "-W", "-f", "${Package}\t${db:Status-Status}\n"] + (packages or []))
+        found = set()
         for line in out.splitlines():
             name, _, status = line.partition("\t")
-            found[name] = status == "installed"
-        return {p for p in packages if found.get(p)}
+            if status == "installed":
+                found.add(_name(name))
+        return found if packages is None else {p for p in packages if p in found}
+
+    def apt_marks(self, which):
+        """The packages apt-mark lists as `which` ("auto" or "manual")."""
+        rc, out = self.env.run(["apt-mark", "show" + which])
+        return {_name(p) for p in out.split()} if rc == 0 else set()
 
     def apt_install(self, step):
+        """Install the step's packages and record what it changed: the named packages that are new
+        ("packages"), the dependencies they brought in ("deps"), and the named packages that were
+        already installed as dependencies of something else, which apt marks as manually installed
+        ("marked"). Uninstalling undoes all three."""
         data = self.load()
         pkgs = step["packages"]
-        before = self.installed(pkgs)
+        before = self.installed()
+        auto_before = self.apt_marks("auto")
         if step.get("debconf"):
             rc = self.env.run_live(["debconf-set-selections"], stdin=_text_stdin("\n".join(step["debconf"]) + "\n"))
             if rc != 0:
                 self.out("E: debconf-set-selections failed")
                 return EXIT_FAILED
         rc = self.env.run_live(["apt-get", "install", "-y", "-q", "--no-remove"] + DPKG_OPTS + pkgs, extra_env=APT_ENV)
-        after = self.installed(pkgs)
+        after = self.installed()
         me = self.owner(step["id"])
         for p in pkgs:
             owners = data["packages"].get(p)
-            if p in after and (p not in before or owners):
+            if p in after and (p not in before or owners or p in data["deps"]):
                 # New now, or recorded earlier as installed by Developer Setup: one more owner.
                 data["packages"][p] = sorted(set(owners or []) | {me})
+                data["deps"].pop(p, None)
+            elif p in before and p in auto_before or p in data["marked"]:
+                data["marked"][p] = sorted(set(data["marked"].get(p, [])) | {me})
+        # A dependency belongs to every step whose packages use it (Depends or Recommends),
+        # not just the one that brought it in: it stays while any of them is installed.
+        uses = (after - before - set(pkgs)) | (self.closure(pkgs) & set(data["deps"]))
+        for p in sorted(uses):
+            data["deps"][p] = sorted(set(data["deps"].get(p, [])) | {me})
         self.save(data)
         if rc != 0:
             self.out("E: apt-get install failed (status %s)" % rc)
             return EXIT_FAILED
         return EXIT_OK
+
+    def closure(self, pkgs):
+        """The installed packages pkgs use, directly or not (Depends, Pre-Depends, Recommends)."""
+        rc, out = self.env.run(["apt-cache", "depends", "--recurse", "--installed", "--no-suggests",
+                                "--no-conflicts", "--no-breaks", "--no-replaces", "--no-enhances"] + pkgs)
+        if rc != 0:
+            return set()
+        return {_name(ln.strip()) for ln in out.splitlines()
+                if ln and not ln[0].isspace() and not ln.startswith("<")}
+
+    def _plan_remove(self, pkgs, may_go):
+        """Simulate removing pkgs. Returns (ok, others): others are the further packages apt
+        would remove, and ok is False if any of them is not in may_go."""
+        rc, sim = self.env.run(["apt-get", "-s", "remove"] + pkgs)
+        if rc != 0:
+            return None, []
+        others = sorted({_name(p) for p in REMV.findall(sim)} - set(pkgs))
+        return not set(others) - may_go, others
+
+    def _removable(self, pkgs, may_go):
+        """The largest part of pkgs that can be removed taking nothing with it but packages in
+        may_go: those still needed by a package that must stay are left out. Returns
+        (removable, others apt removes with them), or (None, []) if apt cannot plan it."""
+        rest = list(pkgs)
+        while rest:
+            ok, others = self._plan_remove(rest, may_go)
+            if ok is None:
+                return None, []
+            if ok:
+                return rest, others
+            allowed = may_go | set(rest)
+            needed = [p for p in rest if not self._plan_remove([p], allowed)[0]]
+            if not needed:
+                return [], []
+            rest = [p for p in rest if p not in needed]
+        return [], []
 
     def apt_remove(self, step):
         data = self.load()
@@ -118,26 +182,87 @@ class Helper:
             self.out("Kept (another profile or user still uses them): %s" % " ".join(kept))
         installed = self.installed(candidates)
         to_remove = [p for p in candidates if p in installed]
+        # Dependencies Developer Setup brought in may go with them, unless another step uses
+        # them or someone marked them as manually installed since.
+        ours = {p for p, owners in data["deps"].items() if not set(owners) - {me}} - self.apt_marks("manual")
+        needed = []
         if to_remove:
-            rc, sim = self.env.run(["apt-get", "-s", "remove"] + to_remove)
-            if rc != 0:
+            removable, others = self._removable(to_remove, ours)
+            if removable is None:
                 self.out("E: apt-get cannot plan removing %s" % " ".join(to_remove))
                 return EXIT_FAILED
-            extra = sorted(set(REMV.findall(sim)) - set(to_remove))
-            if extra:
-                self.out("Not removing %s: it would also remove %s. Nothing was changed."
-                         % (" ".join(to_remove), " ".join(extra)))
-                return EXIT_REFUSED
-            rc = self.env.run_live(["apt-get", "remove", "-y", "-q"] + DPKG_OPTS + to_remove, extra_env=APT_ENV)
-            if rc != 0:
-                self.out("E: apt-get remove failed (status %s)" % rc)
-                return EXIT_FAILED
+            needed = [p for p in to_remove if p not in removable]
+            if needed:
+                # Other installed packages depend on these: keep them, as dependencies, so they
+                # go once nothing needs them (here, or with apt autoremove).
+                self.out("Kept (other installed packages need them): %s" % " ".join(needed))
+                rc = self.env.run_live(["apt-mark", "auto"] + needed)
+                if rc != 0:
+                    self.out("E: apt-mark auto failed (status %s)" % rc)
+                    return EXIT_FAILED
+            if removable:
+                rc = self.env.run_live(["apt-get", "remove", "-y", "-q"] + DPKG_OPTS + removable,
+                                       extra_env=APT_ENV)
+                if rc != 0:
+                    self.out("E: apt-get remove failed (status %s)" % rc)
+                    return EXIT_FAILED
+        for p in needed:
+            data["deps"].setdefault(p, [])
+        for p, owners in data["deps"].items():
+            data["deps"][p] = sorted(set(owners) - {me})
         for p in step["packages"]:
             owners = set(data["packages"].get(p) or []) - {me}
             if owners:
                 data["packages"][p] = sorted(owners)
             else:
                 data["packages"].pop(p, None)
+        # Packages that were there as dependencies before: as they were.
+        unmark = []
+        for p in step["packages"]:
+            owners = set(data["marked"].get(p) or []) - {me}
+            if owners:
+                data["marked"][p] = sorted(owners)
+            elif p in data["marked"]:
+                del data["marked"][p]
+                unmark.append(p)
+        unmark = sorted(self.installed(unmark)) if unmark else []
+        if unmark:
+            rc = self.env.run_live(["apt-mark", "auto"] + unmark)
+            if rc != 0:
+                self.out("W: could not mark %s as automatically installed again" % " ".join(unmark))
+        self.save(data)
+        return self.remove_unneeded(data)
+
+    def remove_unneeded(self, data):
+        """Remove the dependencies Developer Setup brought in that nothing needs any more
+        (apt's autoremove list), and nothing else: other unneeded packages are left alone."""
+        if not data["deps"]:
+            self.save(data)
+            return EXIT_OK
+        gone = set(data["deps"]) - self.installed()
+        for p in gone:
+            del data["deps"][p]
+        # Recommends of the system's own packages do not count: Linbox installs without
+        # Recommends, so a package installed here may satisfy one only by chance, and it was
+        # unsatisfied before. Those of Developer Setup's steps count through the owners.
+        rc, sim = self.env.run(["apt-get", "-s", "-o", "APT::AutoRemove::RecommendsImportant=false",
+                                "-o", "APT::AutoRemove::SuggestsImportant=false", "autoremove"])
+        unneeded = {_name(p) for p in REMV.findall(sim)} if rc == 0 else set()
+        ours = {p for p, owners in data["deps"].items() if not owners} - self.apt_marks("manual")
+        to_remove = sorted(unneeded & ours)
+        if to_remove:
+            to_remove, others = self._removable(to_remove, ours)
+            if to_remove:
+                self.out("Removing the packages they needed, which nothing else needs: %s"
+                         % " ".join(to_remove + others))
+                rc = self.env.run_live(["apt-get", "remove", "-y", "-q"] + DPKG_OPTS + to_remove,
+                                       extra_env=APT_ENV)
+                if rc != 0:
+                    self.out("E: apt-get remove failed (status %s)" % rc)
+                    self.save(data)
+                    return EXIT_FAILED
+                for p in set(data["deps"]) - self.installed():
+                    del data["deps"][p]
         self.save(data)
         return EXIT_OK
 

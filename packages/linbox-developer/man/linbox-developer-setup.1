@@ -1,4 +1,4 @@
-.TH LINBOX-DEVELOPER-SETUP 1 "December 2026" "linbox-developer 0.2.0" "Linbox OS"
+.TH LINBOX-DEVELOPER-SETUP 1 "December 2026" "linbox-developer 0.2.1" "Linbox OS"
 .SH NAME
 linbox-developer-setup \- Developer Setup, the Linbox OS app for developer profiles
 .SH SYNOPSIS
@@ -31,6 +31,11 @@ If a step fails, it says which and why, and Retry continues from that step:
 finished steps are skipped.
 .PP
 Run it as your own user, not as root.
+.SH KEYBOARD
+The profile list has the focus at start: type a profile's first letter to
+select it. Alt+I installs, Alt+U uninstalls; Enter accepts a plan. A license
+dialog's default is Decline (Alt+A accepts). While it runs: Alt+D shows
+Details, Alt+R retries a failed run, Alt+C closes.
 .SH SEE ALSO
 .BR linbox-developer (1),
 .BR pkexec (1)

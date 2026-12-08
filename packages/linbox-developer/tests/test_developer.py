@@ -438,6 +438,28 @@ class Uninstall(Base):
         self.assertEqual(self.state()["profiles"], {})
         self.assertEqual(self.state()["steps"], {})
 
+    def test_empty_directories_it_made_are_removed(self):
+        home = self.env.home()
+        (home / ".local/share").mkdir(parents=True)
+        (home / ".local/share/mine.txt").write_text("x")
+        self.install("alpha", ["extras"])
+        self.assertEqual(self.engine().uninstall("alpha", yes=True), 0, self.text())
+        for d in (".local/bin", ".local/share/linbox-developer", ".local/share/applications", ".config"):
+            self.assertFalse((home / d).exists(), d)
+        self.assertTrue((home / ".local/share/mine.txt").exists())
+        self.assertNotIn("made_dirs", self.state())
+
+    def test_directories_in_use_or_already_there_are_kept(self):
+        home = self.env.home()
+        (home / ".local/bin").mkdir(parents=True)
+        self.install("alpha", ["extras"])
+        (home / ".local/share/applications/other.desktop").write_text("x")
+        self.assertEqual(self.engine().uninstall("alpha", yes=True), 0, self.text())
+        self.assertTrue((home / ".local/bin").is_dir())  # it was there before
+        self.assertTrue((home / ".local/share/applications/other.desktop").exists())
+        self.assertFalse((home / ".local/share/linbox-developer").exists())
+        self.assertIn(str(home / ".local/share/applications"), self.state()["made_dirs"])
+
     def test_changed_file_is_kept(self):
         self.install("alpha", ["extras"])
         f = self.env.home() / ".config/tool/settings.json"
@@ -508,11 +530,19 @@ class HelperTests(Base):
     def setUp(self):
         super().setUp()
         self.write("alpha", APT_STEP % ("alpha-packages", '"git", "make"') + REPO_STEP)
-        self.installed = {"git"}
+        self.installed = {"git", "libc6"}
+        self.auto = {"git"}  # git is there as a dependency of something else
         self.env.commands["dpkg-query"] = lambda argv: (0, "".join(
-            "%s\t%s\n" % (p, "installed" if p in self.installed else "not-installed") for p in argv[4:]))
+            "%s\t%s\n" % (p, "installed" if p in self.installed else "not-installed")
+            for p in (argv[4:] or sorted(self.installed))))
+        self.env.commands["apt-mark showauto"] = lambda argv: (0, "".join(p + "\n" for p in sorted(self.auto)))
+        self.env.commands["apt-mark showmanual"] = lambda argv: (
+            0, "".join(p + "\n" for p in sorted(self.installed - self.auto)))
         self.sim = ""
         self.env.commands["apt-get -s remove"] = lambda argv: (0, self.sim)
+        self.unneeded = []
+        self.env.commands["apt-get -s -o APT::AutoRemove"] = lambda argv: (
+            0, "".join("Remv %s:amd64 [1]\n" % p for p in self.unneeded))
         (self.root / "etc/apt/sources.list.d").mkdir(parents=True)
         (self.root / "etc/os-release").write_text('ID=linbox\nVERSION_CODENAME=trixie\n')
 
@@ -527,7 +557,8 @@ class HelperTests(Base):
 
     def install_pkgs(self, uid=1000):
         def on_install():
-            self.installed |= {"git", "make"}
+            self.installed |= {"git", "make", "guile"}  # guile: make's dependency
+            self.auto = (self.auto | {"guile"}) - {"git"}  # apt marks a named package manual
         orig = self.env.run_live
 
         def run_live(argv, **kw):
@@ -556,14 +587,103 @@ class HelperTests(Base):
         self.assertEqual(self.env.live[0][0][-1:], ["make"])
         self.assertEqual(self.hstate()["packages"], {})
 
-    def test_remove_refuses_if_more_would_go(self):
+    def test_records_dependencies_and_marks(self):
         self.install_pkgs()
-        self.sim = "Remv make [4.4.1-2]\nRemv dkms [3.0]\n"
+        st = self.hstate()
+        self.assertEqual(st["deps"], {"guile": ["1000:alpha-packages"]})
+        self.assertEqual(st["marked"], {"git": ["1000:alpha-packages"]})
+
+    def test_remove_takes_its_dependencies_and_restores_marks(self):
+        self.install_pkgs()
+        self.unneeded = ["guile", "oldlib"]  # oldlib: unneeded before, not Developer Setup's
+        self.env.commands["apt-get -s remove"] = lambda argv: (0, "".join("Remv %s [1]\n" % p for p in argv[3:]))
         self.env.live.clear()
-        self.assertEqual(self.run_helper("apt-remove", "alpha", "alpha-packages"), hlp.EXIT_REFUSED)
-        self.assertEqual(self.env.live, [])
-        self.assertIn("dkms", self.text())
-        self.assertEqual(self.hstate()["packages"], {"make": ["1000:alpha-packages"]})
+        self.assertEqual(self.run_helper("apt-remove", "alpha", "alpha-packages"), 0, self.text())
+        cmds = [c for c, _ in self.env.live]
+        self.assertEqual(cmds[0][-1:], ["make"])
+        self.assertEqual(cmds[1], ["apt-mark", "auto", "git"])
+        self.assertEqual(cmds[2][:4], ["apt-get", "remove", "-y", "-q"])
+        self.assertEqual(cmds[2][-1:], ["guile"])  # not oldlib
+        st = self.hstate()
+        self.assertEqual((st["packages"], st["marked"]), ({}, {}))
+
+    def test_dependency_removed_with_its_package_is_allowed(self):
+        self.install_pkgs()
+        self.sim = "Remv make [4.4.1-2]\nRemv guile:amd64 [3.0]\n"
+        self.env.live.clear()
+        self.assertEqual(self.run_helper("apt-remove", "alpha", "alpha-packages"), 0, self.text())
+        self.assertEqual(self.env.live[0][0][-1:], ["make"])
+
+    def test_dependency_someone_marked_manual_is_not(self):
+        self.install_pkgs()
+        self.auto.discard("guile")  # the user installed it on purpose since
+        self.sim = "Remv make [4.4.1-2]\nRemv guile [3.0]\n"
+        self.env.live.clear()
+        self.assertEqual(self.run_helper("apt-remove", "alpha", "alpha-packages"), 0, self.text())
+        self.assertEqual(self.env.live[0][0], ["apt-mark", "auto", "make"])
+        self.assertFalse([c for c, _ in self.env.live if c[:2] == ["apt-get", "remove"]])
+
+    def test_package_others_need_is_kept_as_a_dependency(self):
+        self.install_pkgs()
+        self.sim = "Remv make [4.4.1-2]\nRemv dkms [3.0]\n"  # dkms: the user's, needs make
+        self.env.live.clear()
+        self.assertEqual(self.run_helper("apt-remove", "alpha", "alpha-packages"), 0, self.text())
+        cmds = [c for c, _ in self.env.live]
+        self.assertEqual(cmds[0], ["apt-mark", "auto", "make"])
+        self.assertFalse([c for c in cmds if c[:2] == ["apt-get", "remove"]])
+        self.assertIn("Kept (other installed packages need them): make", self.text())
+        st = self.hstate()
+        self.assertEqual(st["packages"], {})
+        self.assertEqual(st["deps"]["make"], [])  # goes once nothing needs it
+
+    def test_dependency_another_step_uses_stays(self):
+        self.write("gamma", APT_STEP % ("gamma-packages", '"cmake"'))
+        self.install_pkgs()  # alpha brings in guile
+        self.env.commands["apt-cache depends"] = lambda argv: (0, "cmake\n  Depends: guile\nguile\n")
+        orig = self.env.run_live
+
+        def run_live(argv, **kw):
+            if argv[:2] == ["apt-get", "install"]:
+                self.installed.add("cmake")
+            return orig(argv, **kw)
+        self.env.run_live = run_live
+        self.assertEqual(self.run_helper("apt-install", "gamma", "gamma-packages"), 0, self.text())
+        self.env.run_live = orig
+        self.assertEqual(self.hstate()["deps"]["guile"], ["1000:alpha-packages", "1000:gamma-packages"])
+        self.unneeded = ["guile"]  # say only a Recommends of cmake keeps it
+        self.env.commands["apt-get -s remove"] = lambda argv: (0, "".join("Remv %s [1]\n" % p for p in argv[3:]))
+        self.env.live.clear()
+        self.assertEqual(self.run_helper("apt-remove", "alpha", "alpha-packages"), 0, self.text())
+        self.assertFalse([c for c, _ in self.env.live if c[:2] == ["apt-get", "remove"] and "guile" in c])
+        self.assertEqual(self.hstate()["deps"]["guile"], ["1000:gamma-packages"])
+        self.env.live.clear()
+        self.assertEqual(self.run_helper("apt-remove", "gamma", "gamma-packages"), 0, self.text())
+        self.assertTrue([c for c, _ in self.env.live if c[:2] == ["apt-get", "remove"] and c[-1] == "guile"])
+
+    def test_autoremove_ignores_the_systems_recommends(self):
+        self.install_pkgs()
+        argvs = []
+        self.env.commands["apt-get -s -o APT::AutoRemove"] = lambda argv: (argvs.append(argv), (0, ""))[1]
+        self.run_helper("apt-remove", "alpha", "alpha-packages")
+        self.assertIn("APT::AutoRemove::RecommendsImportant=false", argvs[0])
+        self.assertEqual(argvs[0][-1], "autoremove")
+
+    def test_only_the_packages_others_need_are_kept(self):
+        self.write("alpha", APT_STEP % ("alpha-packages", '"make", "cmake"'))
+        self.installed |= {"make", "cmake"}
+
+        def sim(argv):
+            pkgs = argv[3:]
+            return 0, "".join("Remv %s [1]\n" % p for p in pkgs) + ("Remv dkms [1]\n" if "make" in pkgs else "")
+        self.env.commands["apt-get -s remove"] = sim
+        data = {"packages": {"make": ["1000:alpha-packages"], "cmake": ["1000:alpha-packages"]}}
+        (self.root / "var/lib/linbox-developer").mkdir(parents=True)
+        (self.root / "var/lib/linbox-developer/state.json").write_text(json.dumps(data))
+        self.assertEqual(self.run_helper("apt-remove", "alpha", "alpha-packages"), 0, self.text())
+        cmds = [c for c, _ in self.env.live]
+        self.assertEqual(cmds[0], ["apt-mark", "auto", "make"])
+        self.assertEqual(cmds[1][:4], ["apt-get", "remove", "-y", "-q"])
+        self.assertEqual(cmds[1][-1:], ["cmake"])
 
     def test_another_users_packages_stay(self):
         self.install_pkgs(uid=1000)

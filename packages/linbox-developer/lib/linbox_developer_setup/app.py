@@ -192,7 +192,7 @@ class RunDialog(QDialog):
         self.result.setWordWrap(True)
         self.result.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.details = QToolButton()
-        self.details.setText("Details")
+        self.details.setText("&Details")
         self.details.setCheckable(True)
         self.details.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.details.setArrowType(Qt.ArrowType.RightArrow)
@@ -203,9 +203,9 @@ class RunDialog(QDialog):
         self.log.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
         self.log.setMinimumHeight(220)
         self.log.hide()
-        self.retry = QPushButton("Retry")
+        self.retry = QPushButton("&Retry")
         self.retry.clicked.connect(self.start)
-        self.close_button = QPushButton("Close")
+        self.close_button = QPushButton("&Close")
         self.close_button.clicked.connect(self.accept)
         buttons = QHBoxLayout()
         buttons.addWidget(self.details)
@@ -322,7 +322,8 @@ class PlanDialog(QDialog):
             f.setWordWrap(True)
             box.addWidget(f)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel)
-        buttons.addButton(ok_text, QDialogButtonBox.ButtonRole.AcceptRole)
+        self.ok_button = buttons.addButton(ok_text, QDialogButtonBox.ButtonRole.AcceptRole)
+        self.ok_button.setDefault(True)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         box.addWidget(buttons)
@@ -344,8 +345,8 @@ class LicenseDialog(QDialog):
         text.setOpenExternalLinks(True)
         box.addWidget(text)
         buttons = QDialogButtonBox()
-        self.accept_button = buttons.addButton("Accept", QDialogButtonBox.ButtonRole.AcceptRole)
-        self.decline_button = buttons.addButton("Decline", QDialogButtonBox.ButtonRole.RejectRole)
+        self.accept_button = buttons.addButton("&Accept", QDialogButtonBox.ButtonRole.AcceptRole)
+        self.decline_button = buttons.addButton("&Decline", QDialogButtonBox.ButtonRole.RejectRole)
         self.accept_button.setAutoDefault(False)
         self.decline_button.setDefault(True)
         buttons.accepted.connect(self.accept)
@@ -381,9 +382,9 @@ class MainWindow(QMainWindow):
             w.setWordWrap(True)
         self.steps = steps_tree(["Step", "Status"], 560)
         self.options = QVBoxLayout()
-        self.install_button = QPushButton("Install")
+        self.install_button = QPushButton("&Install")
         self.install_button.clicked.connect(self.install)
-        self.uninstall_button = QPushButton("Uninstall")
+        self.uninstall_button = QPushButton("&Uninstall")
         self.uninstall_button.clicked.connect(self.uninstall)
         buttons = QHBoxLayout()
         buttons.addStretch(1)
@@ -404,6 +405,7 @@ class MainWindow(QMainWindow):
         split.setStretchFactor(1, 1)
         self.setCentralWidget(split)
         self.refresh()
+        self.list.setFocus()  # keyboard: type a profile's first letter, then Alt+I
 
     # --- prompts; tests replace these ---------------------------------------------------
     def confirm(self, dialog):
@@ -415,7 +417,7 @@ class MainWindow(QMainWindow):
                  ["From: " + s["source"]] if s["state"] == "install" else []) for s in plan["steps"]]
         root = any(s["kind"] in ("apt", "apt-repo") for s in todo)
         return self.confirm(PlanDialog(
-            "Install", "Developer Setup will install these, in this order:", rows, "Install",
+            "Install", "Developer Setup will install these, in this order:", rows, "&Install",
             "Debian packages and repositories need the administrator password." if root else "", self))
 
     def accept_license(self, lic, step_summary):
@@ -427,7 +429,7 @@ class MainWindow(QMainWindow):
                 for s in plan["steps"]]
         return self.confirm(PlanDialog(
             "Uninstall", "Uninstalling undoes only what Developer Setup did. Packages the system had "
-            "before, and your own files, are kept.", rows, "Uninstall", "", self))
+            "before, and your own files, are kept.", rows, "&Uninstall", "", self))
 
     def info(self, text):
         QMessageBox.information(self, "Developer Setup", text)
@@ -548,7 +550,7 @@ class MainWindow(QMainWindow):
             self.install_button.setText("Installed")
             self.install_button.setEnabled(False)
         else:
-            self.install_button.setText({"incomplete": "Continue install"}.get(state, "Install"))
+            self.install_button.setText({"incomplete": "&Continue install"}.get(state, "&Install"))
             self.install_button.setEnabled(True)
         self.uninstall_button.setEnabled(state != "not installed")
 

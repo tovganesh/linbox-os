@@ -1,4 +1,4 @@
-.TH LINBOX-DEVELOPER 1 "December 2026" "linbox-developer 0.2.0" "Linbox OS"
+.TH LINBOX-DEVELOPER 1 "December 2026" "linbox-developer 0.2.1" "Linbox OS"
 .SH NAME
 linbox-developer \- install developer profiles on Linbox OS
 .SH SYNOPSIS
@@ -142,11 +142,19 @@ Installs Debian packages with
 .BR "apt-get install \-\-no\-remove" .
 Packages that were not installed before are recorded in
 .I /var/lib/linbox-developer/state.json
-for your user and the step. Uninstalling removes a package only if it was
-installed by this step, no other user or step still uses it, and removing it
-would remove nothing else; otherwise it is kept and nothing is removed.
-Packages you already had are never removed. Nothing is purged and
-.B autoremove
+for your user and the step, and so are the packages they brought in as
+dependencies. Uninstalling removes a package only if it was installed by this
+step and no other user or step still uses it. One that another installed package
+depends on is kept, marked as automatically installed, so it goes once nothing
+needs it. Then the dependencies Developer Setup brought in are removed too,
+once no installed step's packages use them (Depends or Recommends) and no other
+package depends on them. A Recommends of a package of the system's own does not
+keep them: it was unsatisfied before they came. Other packages apt would
+autoremove are left alone.
+Packages you already had are never removed; one that was installed as a
+dependency of something else is marked as automatically installed again, as it
+was. Nothing is purged and
+.B "apt autoremove"
 is never run.
 .TP
 .B apt-repo

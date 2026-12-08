@@ -44,6 +44,7 @@ class Engine:
         self.emit = emit  # --events json: a callable taking each event (a dict); see main.py
         self.elevate = elevate  # "pkexec", or "sudo" (tests: `sudo -n`)
         self.profiles = load_all(profiles_dir)
+        self.made = set()  # directories in the home that this run created (see _mkdir)
 
     def event(self, name, **fields):
         if self.emit:
@@ -82,11 +83,40 @@ class Engine:
         return data
 
     def save(self, data):
+        if self.made:
+            data["made_dirs"] = sorted(set(data.get("made_dirs", [])) | self.made)
+            self.made = set()
         p = self.state_path()
         p.parent.mkdir(parents=True, exist_ok=True)
         tmp = p.with_name(p.name + ".new")
         tmp.write_text(json.dumps(data, indent=1, sort_keys=True) + "\n", encoding="utf-8")
         os.replace(tmp, p)
+
+    def _mkdir(self, path):
+        """mkdir -p, remembering the directories in the home it created: uninstall removes
+        them again if they are empty."""
+        home = self.env.home()
+        missing, d = [], Path(path)
+        while d != home and d.is_relative_to(home) and not d.exists():
+            missing.append(d)
+            d = d.parent
+        Path(path).mkdir(parents=True, exist_ok=True)
+        self.made |= {str(m) for m in missing}
+
+    def _tidy(self, data):
+        """Remove the directories Developer Setup created that are empty now, deepest first."""
+        left = []
+        for d in sorted(data.get("made_dirs", []), key=lambda x: len(Path(x).parts), reverse=True):
+            p = Path(d)
+            try:
+                if p.is_dir() and not p.is_symlink():
+                    p.rmdir()
+            except OSError:
+                left.append(d)  # not empty: something else is in it now
+        if left:
+            data["made_dirs"] = sorted(left)
+        else:
+            data.pop("made_dirs", None)
 
     def expand(self, text, step_id):
         return text.replace("{dir}", str(self.step_dir(step_id))).replace("{home}", str(self.env.home()))
@@ -331,7 +361,7 @@ class Engine:
         archive = self._fetch(s)
         target = self.step_dir(s["id"])
         root = self.data_root()
-        root.mkdir(parents=True, exist_ok=True)
+        self._mkdir(root)
         tmp = root / (s["id"] + ".new")
         if tmp.exists():
             shutil.rmtree(tmp)
@@ -355,7 +385,7 @@ class Engine:
             elif link.exists() or link.is_symlink():
                 raise StepError("%s exists and was not made by Linbox Developer Setup; move it away and "
                                 "run again" % link)
-            link.parent.mkdir(parents=True, exist_ok=True)
+            self._mkdir(link.parent)
             link.symlink_to(dest)
             created["links"].append(name)
         env = {k: self.expand(v, s["id"]) for k, v in s.get("env", {}).items()}
@@ -374,7 +404,7 @@ class Engine:
         if s.get("desktop"):
             d = s["desktop"]
             path = self.desktop_path(s["id"])
-            path.parent.mkdir(parents=True, exist_ok=True)
+            self._mkdir(path.parent)
             path.write_text("[Desktop Entry]\nType=Application\nName=%s\nComment=%s\nExec=%s\nIcon=%s\n"
                             "Categories=%s\nTerminal=false\n# Added by Linbox Developer Setup.\n"
                             % (d["name"], d["comment"], self.expand(d["exec"], s["id"]),
@@ -406,7 +436,7 @@ class Engine:
             if s.get("note_if_exists"):
                 self.out("Note: " + s["note_if_exists"])
             return {"path": str(path), "sha256": None}
-        path.parent.mkdir(parents=True, exist_ok=True)
+        self._mkdir(path.parent)
         path.write_text(s["content"], encoding="utf-8")
         return {"path": str(path), "sha256": hashlib.sha256(s["content"].encode()).hexdigest()}
 
@@ -460,6 +490,7 @@ class Engine:
             del data["steps"][s["id"]]
             self.save(data)
         del data["profiles"][pid]
+        self._tidy(data)
         self.save(data)
         self.out("Done.")
         self.event("done", notes=[], new_commands=False)
@@ -468,7 +499,7 @@ class Engine:
     def _undo_apt(self, pid, s, created):
         rc = self.privileged(["apt-remove", pid, s["id"]])
         if rc == EXIT_STOPPED:
-            raise StepError("removing the packages would remove other packages too; nothing was removed")
+            raise StepError("the helper refused to remove the packages; nothing was removed")
         if rc != 0:
             raise StepError("removing the packages failed (status %s)" % rc)
 
