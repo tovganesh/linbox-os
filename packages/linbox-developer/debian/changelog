@@ -4,7 +4,7 @@ linbox-developer (0.2.1) trixie-testing; urgency=medium
     Details, Accept and Decline; Enter accepts a plan; the profile list has
     the keyboard focus at start.
 
- -- Linbox OS Developers <os@linbox.in>  Tue, 08 Dec 2026 12:00:00 +0000
+ -- Linbox OS Developers <os@linbox.in>  Tue, 08 Dec 2026 00:00:00 +0000
 
 linbox-developer (0.2.0) trixie-testing; urgency=medium
 
