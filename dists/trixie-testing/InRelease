@@ -4,26 +4,26 @@ Hash: SHA512
 Origin: Linbox
 Label: Linbox
 Codename: trixie-testing
-Date: Sun, 06 Dec 2026 16:15:06 UTC
+Date: Tue, 08 Dec 2026 06:24:57 UTC
 Architectures: amd64
 Components: main
 Description: Linbox OS 1 (Debian 13 trixie) - testing channel
 MD5Sum:
- 353d9ab41034e429b2ba1435d92bd2fd 13292 main/binary-amd64/Packages
- ad5e7cb03e3e2574500c3a880b58a6af 5006 main/binary-amd64/Packages.gz
+ 987f3aaaf3d48dc888d6406f34d071d8 13292 main/binary-amd64/Packages
+ 88427267cce762b1055f138f0d8af567 5009 main/binary-amd64/Packages.gz
  0d530ea148f2fc4ecc878064e0777251 127 main/binary-amd64/Release
 SHA1:
- d635c9ecf837efad05eb63060ad7f20ed3698fd8 13292 main/binary-amd64/Packages
- 3962b64e0aa88f11431bd464d2a95cec7a941d6d 5006 main/binary-amd64/Packages.gz
+ 9607a14ecc4c451463e974b33f3572852a4c0d5f 13292 main/binary-amd64/Packages
+ 90e9e674fe8d2e24afb35fa4221a7bf2d0b677ec 5009 main/binary-amd64/Packages.gz
  6ef741869345bfe622439e98563002cf3cf8eada 127 main/binary-amd64/Release
 SHA256:
- 387d020c4254d441ca66e7c6b8c921ec0531e90248158f6d7f05a41d3cdb6329 13292 main/binary-amd64/Packages
- 3e5770378637c06068386fdfde163a6db0b202d189d56c13be041fb0a0263980 5006 main/binary-amd64/Packages.gz
+ eb50ebd8db35d54948451ea3f20fa034db77f4754b47209b2afbaac07b8ced65 13292 main/binary-amd64/Packages
+ ed0cd0449d288313376e907b08eabaaa7e760d2b4290eedd05fe4dd1482b2e37 5009 main/binary-amd64/Packages.gz
  31d51555933bd2eb3b10a302bab4c8bf2f74006879f754febf475fde37d6cc5f 127 main/binary-amd64/Release
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQTWBB0xU6GndMQ9y4MZpRer3eVdxgUCaxWKCgAKCRAZpRer3eVd
-xoemAQD7TqXifDqgF5nPBkzHvPGGkc7ULrwp/lIW4pfYg3OeuwD/fR4/M1yMQFLc
-BcDe7uoI9sxlUaEARz4fHyaon4RtIA8=
-=luZ1
+iHUEARYKAB0WIQTWBB0xU6GndMQ9y4MZpRer3eVdxgUCaxeiuQAKCRAZpRer3eVd
+xnaWAQCEGFqnUUshBgLmb5oszIgT5Iy0l4lUn4AzoPMYyxqh2QD+JUoLvB/GoNRc
+YpkPF14lc5Z4K01mKWyIMCUDafG8Wwk=
+=cper
 -----END PGP SIGNATURE-----
