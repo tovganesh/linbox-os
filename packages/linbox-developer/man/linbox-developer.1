@@ -146,9 +146,11 @@ for your user and the step, and so are the packages they brought in as
 dependencies. Uninstalling removes a package only if it was installed by this
 step and no other user or step still uses it. One that another installed package
 depends on is kept, marked as automatically installed, so it goes once nothing
-needs it. Then the dependencies Developer Setup brought in that nothing needs
-any more are removed too (only those: other packages apt would autoremove are
-left alone).
+needs it. Then the dependencies Developer Setup brought in are removed too,
+once no installed step's packages use them (Depends or Recommends) and no other
+package depends on them. A Recommends of a package of the system's own does not
+keep them: it was unsatisfied before they came. Other packages apt would
+autoremove are left alone.
 Packages you already had are never removed; one that was installed as a
 dependency of something else is marked as automatically installed again, as it
 was. Nothing is purged and

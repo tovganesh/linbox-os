@@ -5,7 +5,9 @@ linbox-developer (0.2.1) trixie-testing; urgency=medium
     the keyboard focus at start.
   * Uninstall puts the system back as it was (found by the M3 exit test):
     - the dependencies an apt step brought in are recorded and removed once
-      nothing needs them; other unneeded packages are left alone;
+      no Developer Setup step uses them; Recommends of the system's own
+      packages do not keep them (Linbox installs without Recommends, so
+      those were unsatisfied before); other unneeded packages are left alone;
     - packages that were installed as dependencies before are marked as
       automatically installed again (apt marks them manual on install);
     - removing a step's packages may take its own dependencies with them, so

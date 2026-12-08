@@ -541,7 +541,7 @@ class HelperTests(Base):
         self.sim = ""
         self.env.commands["apt-get -s remove"] = lambda argv: (0, self.sim)
         self.unneeded = []
-        self.env.commands["apt-get -s autoremove"] = lambda argv: (
+        self.env.commands["apt-get -s -o APT::AutoRemove"] = lambda argv: (
             0, "".join("Remv %s:amd64 [1]\n" % p for p in self.unneeded))
         (self.root / "etc/apt/sources.list.d").mkdir(parents=True)
         (self.root / "etc/os-release").write_text('ID=linbox\nVERSION_CODENAME=trixie\n')
@@ -634,7 +634,39 @@ class HelperTests(Base):
         self.assertIn("Kept (other installed packages need them): make", self.text())
         st = self.hstate()
         self.assertEqual(st["packages"], {})
-        self.assertEqual(st["deps"]["make"], ["1000:alpha-packages"])
+        self.assertEqual(st["deps"]["make"], [])  # goes once nothing needs it
+
+    def test_dependency_another_step_uses_stays(self):
+        self.write("gamma", APT_STEP % ("gamma-packages", '"cmake"'))
+        self.install_pkgs()  # alpha brings in guile
+        self.env.commands["apt-cache depends"] = lambda argv: (0, "cmake\n  Depends: guile\nguile\n")
+        orig = self.env.run_live
+
+        def run_live(argv, **kw):
+            if argv[:2] == ["apt-get", "install"]:
+                self.installed.add("cmake")
+            return orig(argv, **kw)
+        self.env.run_live = run_live
+        self.assertEqual(self.run_helper("apt-install", "gamma", "gamma-packages"), 0, self.text())
+        self.env.run_live = orig
+        self.assertEqual(self.hstate()["deps"]["guile"], ["1000:alpha-packages", "1000:gamma-packages"])
+        self.unneeded = ["guile"]  # say only a Recommends of cmake keeps it
+        self.env.commands["apt-get -s remove"] = lambda argv: (0, "".join("Remv %s [1]\n" % p for p in argv[3:]))
+        self.env.live.clear()
+        self.assertEqual(self.run_helper("apt-remove", "alpha", "alpha-packages"), 0, self.text())
+        self.assertFalse([c for c, _ in self.env.live if c[:2] == ["apt-get", "remove"] and "guile" in c])
+        self.assertEqual(self.hstate()["deps"]["guile"], ["1000:gamma-packages"])
+        self.env.live.clear()
+        self.assertEqual(self.run_helper("apt-remove", "gamma", "gamma-packages"), 0, self.text())
+        self.assertTrue([c for c, _ in self.env.live if c[:2] == ["apt-get", "remove"] and c[-1] == "guile"])
+
+    def test_autoremove_ignores_the_systems_recommends(self):
+        self.install_pkgs()
+        argvs = []
+        self.env.commands["apt-get -s -o APT::AutoRemove"] = lambda argv: (argvs.append(argv), (0, ""))[1]
+        self.run_helper("apt-remove", "alpha", "alpha-packages")
+        self.assertIn("APT::AutoRemove::RecommendsImportant=false", argvs[0])
+        self.assertEqual(argvs[0][-1], "autoremove")
 
     def test_only_the_packages_others_need_are_kept(self):
         self.write("alpha", APT_STEP % ("alpha-packages", '"make", "cmake"'))

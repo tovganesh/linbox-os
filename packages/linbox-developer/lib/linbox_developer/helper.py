@@ -119,13 +119,25 @@ class Helper:
                 data["deps"].pop(p, None)
             elif p in before and p in auto_before or p in data["marked"]:
                 data["marked"][p] = sorted(set(data["marked"].get(p, [])) | {me})
-        for p in sorted(after - before - set(pkgs)):
+        # A dependency belongs to every step whose packages use it (Depends or Recommends),
+        # not just the one that brought it in: it stays while any of them is installed.
+        uses = (after - before - set(pkgs)) | (self.closure(pkgs) & set(data["deps"]))
+        for p in sorted(uses):
             data["deps"][p] = sorted(set(data["deps"].get(p, [])) | {me})
         self.save(data)
         if rc != 0:
             self.out("E: apt-get install failed (status %s)" % rc)
             return EXIT_FAILED
         return EXIT_OK
+
+    def closure(self, pkgs):
+        """The installed packages pkgs use, directly or not (Depends, Pre-Depends, Recommends)."""
+        rc, out = self.env.run(["apt-cache", "depends", "--recurse", "--installed", "--no-suggests",
+                                "--no-conflicts", "--no-breaks", "--no-replaces", "--no-enhances"] + pkgs)
+        if rc != 0:
+            return set()
+        return {_name(ln.strip()) for ln in out.splitlines()
+                if ln and not ln[0].isspace() and not ln.startswith("<")}
 
     def _plan_remove(self, pkgs, may_go):
         """Simulate removing pkgs. Returns (ok, others): others are the further packages apt
@@ -170,9 +182,9 @@ class Helper:
             self.out("Kept (another profile or user still uses them): %s" % " ".join(kept))
         installed = self.installed(candidates)
         to_remove = [p for p in candidates if p in installed]
-        # Dependencies Developer Setup brought in may go with them, unless someone marked
-        # them as manually installed since.
-        ours = set(data["deps"]) - self.apt_marks("manual")
+        # Dependencies Developer Setup brought in may go with them, unless another step uses
+        # them or someone marked them as manually installed since.
+        ours = {p for p, owners in data["deps"].items() if not set(owners) - {me}} - self.apt_marks("manual")
         needed = []
         if to_remove:
             removable, others = self._removable(to_remove, ours)
@@ -195,7 +207,9 @@ class Helper:
                     self.out("E: apt-get remove failed (status %s)" % rc)
                     return EXIT_FAILED
         for p in needed:
-            data["deps"][p] = sorted(set(data["deps"].get(p, [])) | {me})
+            data["deps"].setdefault(p, [])
+        for p, owners in data["deps"].items():
+            data["deps"][p] = sorted(set(owners) - {me})
         for p in step["packages"]:
             owners = set(data["packages"].get(p) or []) - {me}
             if owners:
@@ -228,9 +242,13 @@ class Helper:
         gone = set(data["deps"]) - self.installed()
         for p in gone:
             del data["deps"][p]
-        rc, sim = self.env.run(["apt-get", "-s", "autoremove"])
+        # Recommends of the system's own packages do not count: Linbox installs without
+        # Recommends, so a package installed here may satisfy one only by chance, and it was
+        # unsatisfied before. Those of Developer Setup's steps count through the owners.
+        rc, sim = self.env.run(["apt-get", "-s", "-o", "APT::AutoRemove::RecommendsImportant=false",
+                                "-o", "APT::AutoRemove::SuggestsImportant=false", "autoremove"])
         unneeded = {_name(p) for p in REMV.findall(sim)} if rc == 0 else set()
-        ours = set(data["deps"]) - self.apt_marks("manual")
+        ours = {p for p, owners in data["deps"].items() if not owners} - self.apt_marks("manual")
         to_remove = sorted(unneeded & ours)
         if to_remove:
             to_remove, others = self._removable(to_remove, ours)
