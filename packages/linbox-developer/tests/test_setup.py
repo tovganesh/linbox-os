@@ -99,7 +99,7 @@ class SetupApp(unittest.TestCase):
         os.environ["FAKE_DIR"] = self.tmp.name
         self.scenario({})
         self.messages, self.prompts = [], []
-        self.answers = {"confirm_install": True, "accept_license": True, "confirm_uninstall": True}
+        self.answers = {"confirm_install": True, "accept_license": True, "confirm_uninstall": []}
 
     def tearDown(self):
         for w in QApplication.topLevelWidgets():
@@ -239,6 +239,36 @@ class SetupApp(unittest.TestCase):
         self.assertEqual(self.prompts[0][1][0]["steps"][0]["undo"], "deletes it")
         self.assertIn("Web development is uninstalled.", d.result.text())
         wait_for(lambda: w.list.currentItem().text() == "Web development\nNot installed")
+
+    def test_uninstall_keeping_the_downloads(self):
+        self.scenario({"status": status(web="installed")})
+        self.answers["confirm_uninstall"] = ["--keep-downloads"]
+        w = self.window()
+        w.uninstall_button.click()
+        self.finish(w)
+        self.assertEqual(self.calls("uninstall")[1], ["uninstall", "web", "--yes", "--keep-downloads",
+                                                      "--events", "json"])
+
+    def test_uninstall_cancelled(self):
+        self.scenario({"status": status(web="installed")})
+        self.answers["confirm_uninstall"] = None
+        w = self.window()
+        w.uninstall_button.click()
+        self.assertIsNone(w.dialog)
+        self.assertEqual(len(self.calls("uninstall")), 1)
+
+    def test_uninstall_dialog_offers_to_delete_downloads(self):
+        steps = [{"id": "fnm", "summary": "fnm", "undo": "deletes it", "kept_for": []}]
+        d = gui.uninstall_dialog({"steps": steps, "downloads": {"files": 0, "size": 0}})
+        self.assertIsNone(d.delete_downloads)
+        d = gui.uninstall_dialog({"steps": steps, "downloads": {"files": 2, "size": 3_000_000_000}})
+        self.assertTrue(d.delete_downloads.isChecked())
+        self.assertIn("(3.0 GB)", d.delete_downloads.text())
+        w = self.window()
+        for checked, extra in ((True, []), (False, ["--keep-downloads"])):
+            w.confirm = lambda dialog, c=checked: (dialog.delete_downloads.setChecked(c), True)[1]
+            self.assertEqual(gui.MainWindow.confirm_uninstall(w, {"steps": steps, "downloads": {
+                "files": 1, "size": 5}}), extra)
 
     def test_uninstall_refused_while_required(self):
         self.scenario({"status": status(android="installed"), "uninstall-dry": [{"status": 4, "events": [

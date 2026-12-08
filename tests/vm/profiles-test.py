@@ -18,16 +18,16 @@ real sources (Debian, Microsoft, GitHub, Google), about 4 GB in all.
    and manually installed packages, the same files under /etc/apt, the same files in the
    home directory (except caches and state) and the same .bashrc and .profile. Files the
    tools themselves made when they ran (Flutter's and Dart's settings, for example) are
-   reported, not failed.
+   reported, not failed. The uninstalls delete the downloads too.
 2. Developer Setup, in the real Plasma session. The test logs in on the SDDM login
    screen (the sudoers entry is gone by then) and drives the app with the keyboard:
    KRunner, "w" selects Web, Alt+I, Enter on the plan. github.com is blocked in
    /etc/hosts, so after the Debian packages (Plasma's polkit dialog: the password is
    typed) the fnm download fails. Then github.com is unblocked, Alt+R retries, and the
    install continues from that step without asking for the password again. Uninstall
-   (Alt+U, Enter, the password) puts the system back.
+   (Alt+U, Enter, the password) puts the system back and deletes the download.
 Screenshots of each stage are saved for a person to look at; results.json has the
-checks, and the leftovers and cache sizes under "info".
+checks, and the leftovers under "info".
 
 Usage: profiles-test.py DISK OVMF_VARS OUTDIR [--tcg]
   DISK and OVMF_VARS are install-test.py's OUTDIR/disk.qcow2 and OUTDIR/OVMF_VARS.fd.
@@ -233,14 +233,12 @@ def main():
         rc, o = dev("uninstall android --yes", "android-uninstall")
         if check("android: uninstalls after flutter", rc == 0, o[-600:]):
             clean_uninstall("flutter and android")
-        rc, o = ser.run("du -sh ~/.cache/linbox-developer 2>/dev/null || echo none")
-        results["info"]["download cache after the command part"] = o
+        # Uninstalling deletes the downloads (a cached one would be reused without the network,
+        # and the failure test below would pass by accident).
+        rc, o = ser.run("ls -A ~/.cache/linbox-developer 2>&1 || echo gone")
+        check("uninstall deleted the downloads", o.endswith("gone"), o[-300:])
 
         # --- Developer Setup in Plasma -------------------------------------------------------
-        # The command part left fnm in the download cache, and a cached download is reused
-        # without the network: empty the cache, so blocking github.com makes it fail.
-        rc, o = ser.run("rm -rf ~/.cache/linbox-developer && echo emptied")
-        check("download cache emptied for the failure test", o == "emptied", o)
         rc, o = ser.run(f"sudo rm {SUDOERS} && echo 127.0.0.1 github.com | sudo tee -a /etc/hosts >/dev/null "
                         f"&& sudo -k && ! sudo -n true 2>/dev/null && echo blocked")
         check("sudoers entry removed; github.com blocked", o == "blocked", o)
@@ -348,8 +346,9 @@ def main():
         check("app: uninstalls web", st.get("web") == "not installed", json.dumps(st))
         problems, tools = compare("gui-base", "gui-after")
         check("app: uninstall puts the system back", not problems, "; ".join(problems[:40]))
-        rc, o = ser.run("du -sh ~/.cache/linbox-developer 2>/dev/null || echo none")
-        results["info"]["download cache at the end"] = o
+        rc, o = ser.run("ls -A ~/.cache/linbox-developer 2>&1 || echo gone")
+        check("app: uninstall deleted the downloads (the box is ticked by default)", o.endswith("gone"),
+              o[-300:])
         for log in ("web", "python", "flutter", "web-uninstall", "python-uninstall", "flutter-uninstall",
                     "android-uninstall"):
             save(f"{log}.log", f"cat /tmp/{log}.log")

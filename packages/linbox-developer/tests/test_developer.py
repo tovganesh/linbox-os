@@ -376,7 +376,7 @@ class Install(Base):
     def test_cached_download_is_reused(self):
         self.env.answers = ["y"]
         self.engine().install("alpha")
-        self.engine().uninstall("alpha", yes=True)
+        self.engine().uninstall("alpha", yes=True, keep_downloads=True)
         self.env.answers = ["y"]
         self.engine().install("alpha")
         self.assertEqual(self.env.downloads, ["https://example.test/tool-1.0.tar.gz"])
@@ -459,6 +459,41 @@ class Uninstall(Base):
         self.assertTrue((home / ".local/share/applications/other.desktop").exists())
         self.assertFalse((home / ".local/share/linbox-developer").exists())
         self.assertIn(str(home / ".local/share/applications"), self.state()["made_dirs"])
+
+    def test_downloads_are_deleted(self):
+        self.install("alpha")
+        cache = self.env.cache_home() / "linbox-developer"
+        (cache / (sha(TOOL_TAR) + ".part")).write_bytes(b"x")  # left by an interrupted download
+        self.assertEqual(self.engine().uninstall("alpha", dry_run=True), 0)
+        self.assertIn("Downloaded files: %d bytes in %s, deleted" % (len(TOOL_TAR) + 1, cache), self.text())
+        self.assertTrue((cache / sha(TOOL_TAR)).exists())
+        self.assertEqual(self.engine().uninstall("alpha", yes=True), 0, self.text())
+        self.assertFalse(cache.exists())  # it made the directory, and it is empty now
+
+    def test_keep_downloads(self):
+        self.install("alpha")
+        self.assertEqual(self.engine().uninstall("alpha", yes=True, keep_downloads=True), 0, self.text())
+        self.assertIn("kept (--keep-downloads)", self.text())
+        self.assertTrue((self.env.cache_home() / "linbox-developer" / sha(TOOL_TAR)).exists())
+
+    def test_download_events(self):
+        self.install("alpha")
+        events = []
+        e = self.engine(emit=events.append)
+        self.assertEqual(e.uninstall("alpha", dry_run=True), 0)
+        plan = next(x for x in events if x["event"] == "plan")
+        self.assertEqual(plan["downloads"], {"files": 1, "size": len(TOOL_TAR)})
+
+    def test_download_a_staying_step_uses_is_kept(self):
+        copy = TOOL_STEP.split("links =")[0].replace('id = "tool"', 'id = "tool-copy"')
+        self.write("gamma", copy)
+        self.install("alpha")
+        self.install("gamma")
+        self.assertEqual(self.engine().uninstall("alpha", yes=True), 0, self.text())
+        self.assertNotIn("Downloaded files", self.text())
+        self.assertTrue((self.env.cache_home() / "linbox-developer" / sha(TOOL_TAR)).exists())
+        self.assertEqual(self.engine().uninstall("gamma", yes=True), 0, self.text())
+        self.assertFalse((self.env.cache_home() / "linbox-developer").exists())
 
     def test_changed_file_is_kept(self):
         self.install("alpha", ["extras"])
@@ -854,9 +889,11 @@ class Events(CommandLine):
         self.assertEqual(rc, 0)
         self.assertEqual([(s["id"], s["kept_for"]) for s in self.of(evs, "plan")[0]["steps"]],
                          [("other", []), ("beta-packages", [])])
+        self.assertEqual(self.of(evs, "plan")[0]["downloads"], {"files": 1, "size": len(OTHER_ZIP)})
         self.assertIn("beta", self.state()["profiles"])  # a dry run changes nothing
-        rc, evs = self.events("uninstall", "beta", "--yes")
+        rc, evs = self.events("uninstall", "beta", "--yes", "--keep-downloads")
         self.assertEqual(rc, 0)
+        self.assertTrue((self.env.cache_home() / "linbox-developer" / sha(OTHER_ZIP)).exists())
         self.assertEqual([(e["id"], e["index"], e["total"]) for e in self.of(evs, "step")],
                          [("other", 1, 2), ("beta-packages", 2, 2)])
         self.assertNotIn("beta", self.state()["profiles"])

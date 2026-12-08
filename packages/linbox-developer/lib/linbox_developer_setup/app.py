@@ -329,6 +329,31 @@ class PlanDialog(QDialog):
         box.addWidget(buttons)
 
 
+def uninstall_dialog(plan, parent=None):
+    """The uninstall plan. If it would delete downloaded files, a ticked check box,
+    delete_downloads, lets the user keep them (--keep-downloads)."""
+    rows = [(s["summary"], "kept" if s["kept_for"] else "undo",
+             ["Kept: %s uses it" % ", ".join(s["kept_for"])] if s["kept_for"] else ["Undo: " + s["undo"]])
+            for s in plan["steps"]]
+    d = PlanDialog("Uninstall", "Uninstalling undoes only what Developer Setup did. Packages the system "
+                   "had before, and your own files, are kept.", rows, "&Uninstall", "", parent)
+    d.delete_downloads = None
+    downloads = plan.get("downloads") or {}
+    if downloads.get("files"):
+        d.delete_downloads = QCheckBox("Also delete the &downloaded files (%s). Installing again "
+                                       "downloads them again." % human_size(downloads["size"]))
+        d.delete_downloads.setChecked(True)
+        d.layout().insertWidget(d.layout().count() - 1, d.delete_downloads)
+    return d
+
+
+def human_size(n):
+    for unit in ("bytes", "KB", "MB", "GB"):
+        if n < 1000 or unit == "GB":
+            return ("%d %s" % (n, unit)) if unit == "bytes" else ("%.1f %s" % (n, unit))
+        n /= 1000.0
+
+
 class LicenseDialog(QDialog):
     """A license to accept. Decline is the default button."""
 
@@ -424,12 +449,11 @@ class MainWindow(QMainWindow):
         return self.confirm(LicenseDialog(lic, step_summary, self))
 
     def confirm_uninstall(self, plan):
-        rows = [(s["summary"], "kept" if s["kept_for"] else "undo",
-                 ["Kept: %s uses it" % ", ".join(s["kept_for"])] if s["kept_for"] else ["Undo: " + s["undo"]])
-                for s in plan["steps"]]
-        return self.confirm(PlanDialog(
-            "Uninstall", "Uninstalling undoes only what Developer Setup did. Packages the system had "
-            "before, and your own files, are kept.", rows, "&Uninstall", "", self))
+        """None if cancelled, else the extra arguments for the uninstall command."""
+        d = uninstall_dialog(plan, self)
+        if not self.confirm(d):
+            return None
+        return [] if d.delete_downloads is None or d.delete_downloads.isChecked() else ["--keep-downloads"]
 
     def info(self, text):
         QMessageBox.information(self, "Developer Setup", text)
@@ -587,9 +611,10 @@ class MainWindow(QMainWindow):
             (self.info if status in (EXIT_OK, EXIT_STOPPED) else self.error)(reason(events))
             self.refresh(pid)
             return
-        if not self.confirm_uninstall(plan):
+        extra = self.confirm_uninstall(plan)
+        if extra is None:
             return
-        self.start_run(pid, "Uninstalling %s" % self.name(pid), ["uninstall", pid, "--yes"],
+        self.start_run(pid, "Uninstalling %s" % self.name(pid), ["uninstall", pid, "--yes"] + extra,
                        "%s is uninstalled." % self.name(pid))
 
     def start_run(self, pid, title, args, done_text):
