@@ -28,7 +28,9 @@ Checks on the installed system (milestone M2 exit):
   * SDDM shows the Linbox login theme; logging in there starts Plasma on Wayland
 Screenshots of each installer page, the login screen and the desktop are saved.
 
-Usage: install-test.py ISO OUTDIR [--tcg]
+Usage: install-test.py ISO OUTDIR [--tcg] [--keep-disk]
+  --keep-disk keeps OUTDIR/disk.qcow2 and OUTDIR/OVMF_VARS.fd (its boot entry) for
+  profiles-test.py, which runs on the installed system.
 Requires: qemu-system-x86_64 with KVM, qemu-img, OVMF Secure Boot firmware.
 """
 import argparse
@@ -69,6 +71,7 @@ def main():
     ap.add_argument("--memory", default="6144")
     ap.add_argument("--tcg", action="store_true",
                     help="software emulation (no KVM); much slower, timeouts scaled x4")
+    ap.add_argument("--keep-disk", action="store_true", help="keep the installed disk (for profiles-test.py)")
     args = ap.parse_args()
 
     out = os.path.abspath(args.outdir)
@@ -295,8 +298,14 @@ def main():
     except Exception as e:  # noqa: BLE001 - report and fail
         check("test harness", False, repr(e))
     finally:
+        if args.keep_disk:  # shut down cleanly: profiles-test.py boots this disk
+            try:
+                ser.send(f"echo {PASSWORD} | sudo -S poweroff\n")
+                qemu.wait(180)
+            except (NameError, OSError, subprocess.TimeoutExpired):
+                pass
         stop_qemu(qemu)
-        if os.path.exists(disk):
+        if os.path.exists(disk) and not args.keep_disk:
             os.unlink(disk)
 
     ok = all(c["ok"] for c in results["checks"].values())

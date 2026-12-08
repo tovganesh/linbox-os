@@ -214,7 +214,7 @@ class SetupApp(unittest.TestCase):
         self.assertFalse(d.log.isHidden())  # the details open by themselves
         wait_for(lambda: "Not finished" in w.list.currentItem().text())
         self.assertIn("The last install stopped at fnm", w.failed_label.text())
-        self.assertEqual(w.install_button.text(), "Continue install")
+        self.assertEqual(w.install_button.text(), "&Continue install")
         d.retry.click()
         wait_for(lambda: d.status == 0)
         real = [c for c in self.calls("install") if "--dry-run" not in c]
@@ -291,6 +291,17 @@ class SetupApp(unittest.TestCase):
         self.assertTrue(d.decline_button.isDefault())
         self.assertFalse(d.accept_button.isDefault() or d.accept_button.autoDefault())
         self.assertIn("https://example.test/vscode-license", d.findChild(gui.QLabel).text())
+
+    def test_keyboard(self):
+        # The VM test drives the app with keys only: the list has focus, the buttons have
+        # Alt shortcuts, and Enter accepts a plan.
+        w = self.window()
+        self.assertIs(w.focusWidget(), w.list)
+        self.assertEqual((w.install_button.text(), w.uninstall_button.text()), ("&Install", "&Uninstall"))
+        d = gui.PlanDialog("Install", "intro", [("a step", "install", [])], "&Install", "", w)
+        self.assertTrue(d.ok_button.isDefault())
+        r = gui.RunDialog("x", ["/bin/true"], "done", w)
+        self.assertEqual((r.retry.text(), r.close_button.text(), r.details.text()), ("&Retry", "&Close", "&Details"))
 
 
 @unittest.skipIf(gui is None, "PySide6 is not installed")
