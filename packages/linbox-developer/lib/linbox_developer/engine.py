@@ -7,7 +7,8 @@ linbox-developer-helper with pkexec; everything else is written in the user's ho
   ~/.local/bin/NAME                      symlinks to their commands
   ~/.bashrc                              a marked block, for tools that need one
   ~/.local/share/applications/           menu entries (linbox-developer-STEP.desktop)
-  ~/.cache/linbox-developer/SHA256       verified downloads, reused on a retry
+  ~/.cache/linbox-developer/SHA256       verified downloads, reused on a retry; uninstall
+                                         deletes them unless asked to keep them
   ~/.local/state/linbox/developer/state.json   what was done, so uninstall undoes only that
 
 A step that is done is skipped on the next run, so after a failure the same command
@@ -68,6 +69,9 @@ class Engine:
 
     def desktop_path(self, step_id):
         return self.env.home() / (".local/share/applications/linbox-developer-%s.desktop" % step_id)
+
+    def cache_dir(self):
+        return self.env.cache_home() / "linbox-developer"
 
     def state_path(self):
         return self.env.state_home() / "linbox/developer/state.json"
@@ -321,8 +325,8 @@ class Engine:
     # --- user steps ---------------------------------------------------------------------------
     def _fetch(self, s):
         """A verified copy of the step's download, from the cache or the network."""
-        cache = self.env.cache_home() / "linbox-developer"
-        cache.mkdir(parents=True, exist_ok=True)
+        cache = self.cache_dir()
+        self._mkdir(cache)
         final = cache / s["sha256"]
         if final.exists() and sha256_file(final) == s["sha256"]:
             self.out("Using the verified download in %s" % final)
@@ -441,7 +445,7 @@ class Engine:
         return {"path": str(path), "sha256": hashlib.sha256(s["content"].encode()).hexdigest()}
 
     # --- uninstall ------------------------------------------------------------------------------
-    def uninstall(self, pid, yes=False, dry_run=False):
+    def uninstall(self, pid, yes=False, dry_run=False, keep_downloads=False):
         self.profile(pid)
         data = self.load()
         if pid not in data["profiles"]:
@@ -460,10 +464,17 @@ class Engine:
             self.out("  %s: %s" % (s["id"], ("kept, %s uses it" % ", ".join(others)) if others
                                    else undo_text(s)))
             rows.append({"id": s["id"], "summary": s["summary"], "undo": undo_text(s), "kept_for": others})
-        self.event("plan", action="uninstall", profiles=[pid], steps=rows)
+        todo = [r["id"] for r in rows if not r["kept_for"]]
+        downloads = self._downloads(data, [s for s in steps if s["id"] in todo])
+        size = sum(f.stat().st_size for files in downloads.values() for f in files)
+        if downloads:
+            self.out("  Downloaded files: %s in %s, %s" % (
+                human_size(size), self.cache_dir(),
+                "kept (--keep-downloads)" if keep_downloads else "deleted (--keep-downloads keeps them)"))
+        self.event("plan", action="uninstall", profiles=[pid], steps=rows,
+                   downloads={"files": sum(len(f) for f in downloads.values()), "size": size})
         if dry_run:
             return EXIT_OK
-        todo = [r["id"] for r in rows if not r["kept_for"]]
         if not yes:
             if not self.env.interactive():
                 self.out("Not uninstalling: no terminal to ask in, and no --yes.")
@@ -489,12 +500,34 @@ class Engine:
                 return EXIT_FAILED
             del data["steps"][s["id"]]
             self.save(data)
+            if not keep_downloads:
+                for f in downloads.get(s["id"], []):
+                    f.unlink(missing_ok=True)
         del data["profiles"][pid]
         self._tidy(data)
         self.save(data)
         self.out("Done.")
         self.event("done", notes=[], new_commands=False)
         return EXIT_OK
+
+    def _downloads(self, data, steps):
+        """{step id: [cached files]} of the download steps being undone: the verified download
+        and any partial one. A file that a step staying installed also downloaded is left out."""
+        going = {s["id"] for s in steps}
+        staying = {self._step(sid).get("sha256") for sid in data["steps"] if sid not in going}
+        found = {}
+        for s in steps:
+            if s["kind"] != "download" or s["sha256"] in staying:
+                continue
+            files = [f for f in (self.cache_dir() / s["sha256"], self.cache_dir() / (s["sha256"] + ".part"))
+                     if f.is_file() and not f.is_symlink()]
+            if files:
+                found[s["id"]] = files
+        return found
+
+    def _step(self, step_id):
+        """A step's definition, from whichever profile has it ({} if none does any more)."""
+        return next((s for p in self.profiles.values() for s in p["step"] if s["id"] == step_id), {})
 
     def _undo_apt(self, pid, s, created):
         rc = self.privileged(["apt-remove", pid, s["id"]])

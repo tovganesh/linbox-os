@@ -6,7 +6,8 @@ was not accepted, run as root, wrong architecture, or another profile needs this
 
 With --events json, install and uninstall write one JSON object per line instead of
 text, for the Developer Setup app. Each has an "event" key:
-  plan      action, profiles, steps (and licenses not accepted yet, for install)
+  plan      action, profiles, steps (and licenses not accepted yet, for install; for
+            uninstall, downloads: the files and size of the downloads it deletes)
   step      a step starts: id, summary, index, total
   progress  a download: step, done, total (bytes)
   log       text: a line of the text output, or of a command's (apt's) output
@@ -49,6 +50,8 @@ def parser():
     u.add_argument("profile")
     u.add_argument("--dry-run", action="store_true", help="only show what would be undone")
     u.add_argument("--yes", action="store_true", help="do not ask")
+    u.add_argument("--keep-downloads", action="store_true",
+                   help="keep the verified downloads in ~/.cache/linbox-developer")
     for x in (i, u):
         x.add_argument("--events", choices=["json"], help="write JSON events, one per line (for Developer Setup)")
     st = sub.add_parser("status", help="show which profiles are installed")
@@ -112,7 +115,8 @@ def run(args, env=None, events=False):
         if args.command == "install":
             return engine.install(args.profile, args.options, yes=args.yes, dry_run=args.dry_run,
                                   accept=args.accept)
-        return engine.uninstall(args.profile, yes=args.yes, dry_run=args.dry_run)
+        return engine.uninstall(args.profile, yes=args.yes, dry_run=args.dry_run,
+                                keep_downloads=args.keep_downloads)
     except ProfileError as e:
         err("linbox-developer: %s" % e)
         return EXIT_USAGE

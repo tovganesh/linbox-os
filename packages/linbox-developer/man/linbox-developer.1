@@ -1,4 +1,4 @@
-.TH LINBOX-DEVELOPER 1 "December 2026" "linbox-developer 0.2.1" "Linbox OS"
+.TH LINBOX-DEVELOPER 1 "December 2026" "linbox-developer 0.2.2" "Linbox OS"
 .SH NAME
 linbox-developer \- install developer profiles on Linbox OS
 .SH SYNOPSIS
@@ -23,6 +23,7 @@ linbox-developer \- install developer profiles on Linbox OS
 .I PROFILE
 .RB [ \-\-dry\-run ]
 .RB [ \-\-yes ]
+.RB [ \-\-keep\-downloads ]
 .RB [ "\-\-events json" ]
 .br
 .B linbox-developer status
@@ -102,6 +103,11 @@ is still needed.
 Undo the profile's steps, last first. A step another installed profile also has
 is kept. It refuses while another installed profile requires this one. Profiles
 installed because this one required them stay installed.
+It also deletes the downloads of the steps it undoes from
+.IR ~/.cache/linbox-developer ,
+and the plan shows their size;
+.B \-\-keep\-downloads
+keeps them, so installing again needs no network for them.
 .B \-\-dry\-run
 shows what would be undone and kept.
 .TP
@@ -120,7 +126,8 @@ events. The
 .B event
 key is one of:
 .B plan
-(action, profiles, steps; for install also the licenses not accepted yet),
+(action, profiles, steps; for install also the licenses not accepted yet, for
+uninstall the downloads: files and size),
 .B step
 (id, summary, index, total),
 .B progress
@@ -177,10 +184,11 @@ Its commands are linked into
 an existing file there that Linbox did not make is never replaced. Some tools
 also add a marked block to
 .I ~/.bashrc
-or a menu entry. Uninstalling removes exactly these. The verified download stays
-in the cache; delete
-.I ~/.cache/linbox-developer
-to free the space.
+or a menu entry. Uninstalling removes exactly these, and deletes the download
+from the cache unless
+.B \-\-keep\-downloads
+is given. A download that a step of another installed profile also uses is
+kept.
 .TP
 .B file
 Writes a config file in your home only if it does not exist. Uninstalling

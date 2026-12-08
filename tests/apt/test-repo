@@ -24,7 +24,7 @@ fail() { echo "[FAIL] $*" >&2; exit 1; }
 "$SRC/build/scripts/setup-build-env" reprepro gnupg gpgv python3
 
 echo "==> Source copy with a throwaway archive key"
-cp -r "$SRC" "$T/src"
+cp -R "$SRC" "$T/src"
 rm -rf "$T/src/out" "$T/src/.git"
 rm -f "$T/src/packages/linbox-keyring/keys/"*.asc
 export GNUPGHOME=$T/gnupg
@@ -55,7 +55,7 @@ pass "repository built, signed and verified"
 
 echo "==> 2. Rebuild and republish unchanged packages"
 # CI rebuilds every package on each merge, so unchanged sources must give identical .debs.
-cp -r "$T/debs" "$T/debs-first"
+cp -R "$T/debs" "$T/debs-first"
 "$CI" publish
 for deb in "$T"/debs-first/*.deb; do
 	cmp -s "$deb" "$T/debs/$(basename "$deb")" || fail "$(basename "$deb") is not reproducible"
@@ -64,7 +64,7 @@ pass "rebuilds are bit-identical and republishing them is a no-op"
 
 echo "==> 3. Changed content, same version"
 # Separate scratch dir so the good .debs and site from step 1 stay intact.
-mkdir -p "$T/w3" && cp -r "$T/state" "$T/w3/state"
+mkdir -p "$T/w3" && cp -R "$T/state" "$T/w3/state"
 cp "$T/src/packages/linbox-repository/sources/linbox.sources" "$T/linbox.sources.orig"
 echo "# changed" >> "$T/src/packages/linbox-repository/sources/linbox.sources"
 if WORK=$T/w3 "$CI" publish; then

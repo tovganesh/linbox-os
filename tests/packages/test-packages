@@ -160,7 +160,7 @@ pass "hwclock is installed"
 zram_size() { # MEMTOTAL_KB [ETC_DROPIN_CONTENT]
 	local r=$T/zram-root
 	rm -rf "$r" "$T/zram-out" && mkdir -p "$r/proc" "$r/usr/lib/systemd" "$T/zram-out"
-	cp -r /usr/lib/systemd/zram-generator.conf /usr/lib/systemd/zram-generator.conf.d "$r/usr/lib/systemd/"
+	cp -R /usr/lib/systemd/zram-generator.conf /usr/lib/systemd/zram-generator.conf.d "$r/usr/lib/systemd/"
 	if [ -n "${2-}" ]; then
 		mkdir -p "$r/etc/systemd/zram-generator.conf.d"
 		printf '%s\n' "$2" > "$r/etc/systemd/zram-generator.conf.d/60-local.conf"
@@ -298,7 +298,7 @@ echo new > "$HOME/.config/app.conf"
 EOF
 chmod 755 "$umig/0001-edit"
 runuser -u lbxuser -- sh -c 'mkdir -p ~/.config && echo old > ~/.config/app.conf'
-runuser -u lbxuser -- linbox migrate --list | grep -q "pending  linbox-test/0001-edit" || fail "migrate --list"
+grep -q "pending  linbox-test/0001-edit" <<<"$(runuser -u lbxuser -- linbox migrate --list)" || fail "migrate --list"
 runuser -u lbxuser -- linbox migrate
 st_dir=/home/lbxuser/.local/state/linbox/migrations
 [ "$(cat /home/lbxuser/.config/app.conf)" = new ] || fail "user migration did not run"
@@ -420,7 +420,7 @@ resolve xserver-xorg- xserver-xorg-core- kwin-x11- > "$T/resolved" ||
 { has konsole && has firefox-esr; } || fail "Konsole and Firefox are not recommended"
 resolve xserver-xorg- xserver-xorg-core- kwin-x11- konsole- firefox-esr- > "$T/resolved" ||
 	fail "Konsole or Firefox cannot be left out"
-dpkg-deb -f "$T"/debs/linbox-desktop_*.deb Recommends | grep -qw linbox-developer-setup ||
+grep -qw linbox-developer-setup <<<"$(dpkg-deb -f "$T"/debs/linbox-desktop_*.deb Recommends)" ||
 	fail "linbox-desktop does not recommend Developer Setup"
 pass "the image's selection resolves without Xorg, xnest or zutty; Konsole and Firefox are optional"
 
@@ -483,7 +483,7 @@ installed() { [ "$(dpkg-query -W -f '${db:Status-Status}' "$1" 2>/dev/null)" = i
 lbd_helper=/usr/libexec/linbox-developer/linbox-developer-helper
 [ "$(linbox-developer list --json | jq -r '[.[].id] | join(" ")')" = "android flutter python web" ] ||
 	fail "linbox-developer list does not show the four profiles"
-linbox-developer show flutter | grep -q "Requires: android" || fail "flutter does not require android"
+grep -q "Requires: android" <<<"$(linbox-developer show flutter)" || fail "flutter does not require android"
 # Every Debian package the shipped profiles install exists (VS Code comes from Microsoft).
 mapfile -t lbd_pkgs < <(python3 - "$lbd_share/profiles" <<'PY'
 import sys, tomllib, pathlib
@@ -574,7 +574,7 @@ rc=0; lbd install lbxtest --yes > "$T/lbd1" 2>&1 || rc=$?
 [ $rc -eq 1 ] || { cat "$T/lbd1"; fail "a bad download did not fail the install (status $rc)"; }
 grep -q "expected $(stat -c %s "$www/good.tar.gz")" "$T/lbd1" || { cat "$T/lbd1"; fail "no size error shown"; }
 installed hello || fail "the apt step before the failure did not install hello"
-lbd status | grep -q "^lbxtest *incomplete" || fail "status does not show the failed install"
+grep -q "^lbxtest *incomplete" <<<"$(lbd status)" || fail "status does not show the failed install"
 cp "$www/good.tar.gz" "$www/tool.tar.gz"
 lbd install lbxtest --yes > "$T/lbd2" 2>&1 || { cat "$T/lbd2"; fail "the retry failed"; }
 grep -q "done     lbxtest-packages" "$T/lbd2" || { cat "$T/lbd2"; fail "the retry did not skip the done step"; }
@@ -596,6 +596,7 @@ installed jq || fail "uninstall removed jq, which the system had before"
 cmp -s "$h/.bashrc" /etc/skel/.bashrc || fail "uninstall changed the rest of .bashrc"
 [ "$(lbd status --json | jq -r '.profiles[] | select(.id == "lbxtest") | .state')" = "not installed" ] ||
 	fail "status still shows lbxtest"
+[ ! -e "$h/.cache/linbox-developer" ] || fail "uninstall left the download in the cache"
 pass "uninstall removes exactly what the profile added, and keeps a package the system had"
 # Developer Setup: the same install and uninstall, driven through the app's window
 # (offscreen, its dialogs answered yes), which runs the command with --events json.
@@ -615,7 +616,8 @@ qa = QApplication([])
 w = gui.MainWindow(gui.Backend(gui.COMMAND, ["--sudo"]))
 msgs = []
 w.info = w.error = msgs.append
-w.confirm_install = w.confirm_uninstall = lambda plan: True
+w.confirm_install = lambda plan: True
+w.confirm = lambda dialog: True  # the uninstall plan, with its delete-downloads box as it is
 w.accept_license = lambda lic, summary: True
 w.show()
 
@@ -656,6 +658,7 @@ grep -q "Setting up hello" "$T/gui" || { cat "$T/gui"; fail "apt's output did no
 ! installed hello || fail "uninstalling in Developer Setup left hello"
 installed jq || fail "uninstalling in Developer Setup removed jq"
 cmp -s "$h/.bashrc" /etc/skel/.bashrc || fail "Developer Setup left .bashrc changed"
+[ ! -e "$h/.cache/linbox-developer" ] || fail "Developer Setup left the download (its box is ticked by default)"
 pass "Developer Setup installs and uninstalls a profile through the command"
 kill "$www_pid"
 rm -f "$lbd_share/profiles/lbxtest.toml" /usr/local/share/ca-certificates/linbox-test.crt /etc/sudoers.d/lbxdev

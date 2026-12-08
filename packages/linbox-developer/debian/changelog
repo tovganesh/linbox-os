@@ -1,3 +1,13 @@
+linbox-developer (0.2.2) trixie-testing; urgency=medium
+
+  * Uninstall deletes the downloads of the steps it undoes from
+    ~/.cache/linbox-developer (about 3 GB for flutter and android), unless
+    another installed profile uses them; the plan shows their size.
+    linbox-developer uninstall --keep-downloads keeps them; Developer Setup
+    has a check box for it in the uninstall plan, ticked to delete.
+
+ -- Linbox OS Developers <os@linbox.in>  Tue, 08 Dec 2026 06:00:00 +0000
+
 linbox-developer (0.2.1) trixie-testing; urgency=medium
 
   * Developer Setup: Alt shortcuts for Install, Uninstall, Retry, Close,

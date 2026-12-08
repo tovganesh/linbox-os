@@ -35,7 +35,7 @@ case "$SUITE" in trixie | trixie-testing) ;; *) die "unknown suite $SUITE" ;; es
 mkdir -p "$STATE"
 if [ ! -d "$STATE/conf" ]; then
 	echo "==> New repository in $STATE"
-	cp -r "$ROOT/build/apt/conf" "$STATE/conf"
+	cp -R "$ROOT/build/apt/conf" "$STATE/conf"
 else
 	# Configuration always comes from git, not from the state branch.
 	cp "$ROOT"/build/apt/conf/* "$STATE/conf/"
@@ -90,7 +90,7 @@ done
 # --- 4. Public site -----------------------------------------------------------
 rm -rf "$SITE"
 mkdir -p "$SITE"
-cp -r "$STATE/dists" "$STATE/pool" "$SITE/"
+cp -R "$STATE/dists" "$STATE/pool" "$SITE/"
 cat "$ROOT"/packages/linbox-keyring/keys/*.asc > "$SITE/linbox-archive-keyring.asc"
 echo "$SITE_CNAME" > "$SITE/CNAME"
 cat > "$SITE/index.html" <<'EOF'
