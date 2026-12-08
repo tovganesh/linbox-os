@@ -20,7 +20,7 @@ for name in "$@"; do
 	src=$ROOT/packages/$name
 	[ -d "$src/debian" ] || { echo "E: $src is not a Debian package" >&2; exit 1; }
 	echo "==> Building $name"
-	cp -r "$src" "$SCRATCH/$name"
+	cp -R "$src" "$SCRATCH/$name"
 	# File modes from a Windows bind mount (Docker Desktop) are all 0755: reset them.
 	find "$SCRATCH/$name" -type d -exec chmod 0755 {} +
 	find "$SCRATCH/$name" -type f -exec chmod 0644 {} +

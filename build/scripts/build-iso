@@ -97,11 +97,11 @@ lb config \
 # Snapshot Release files are expired by design; same tweak as Debian's own rebuild.sh.
 sed -i -e '/^APT_OPTIONS=/s/--yes/--yes -o Acquire::Check-Valid-Until=false -o Acquire::Retries=5/' config/common
 
-rm -rf "$WORK/overlay" && cp -r "$SRC/build/live-build/config" "$WORK/overlay"
+rm -rf "$WORK/overlay" && cp -R "$SRC/build/live-build/config" "$WORK/overlay"
 normalize_modes "$WORK/overlay"
 find "$WORK/overlay/hooks" -type f -name '*.hook.*' -exec chmod 0755 {} +
 find "$WORK/overlay/includes.chroot/usr/lib/live/config" -type f -exec chmod 0755 {} +
-cp -r "$WORK/overlay/." config/
+cp -R "$WORK/overlay/." config/
 mkdir -p config/packages.chroot
 cp "$WORK"/pkgs/debs/*.deb config/packages.chroot/
 # Debian's reproducibility hooks (shipped with live-build)
