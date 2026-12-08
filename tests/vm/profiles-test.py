@@ -237,6 +237,10 @@ def main():
         results["info"]["download cache after the command part"] = o
 
         # --- Developer Setup in Plasma -------------------------------------------------------
+        # The command part left fnm in the download cache, and a cached download is reused
+        # without the network: empty the cache, so blocking github.com makes it fail.
+        rc, o = ser.run("rm -rf ~/.cache/linbox-developer && echo emptied")
+        check("download cache emptied for the failure test", o == "emptied", o)
         rc, o = ser.run(f"sudo rm {SUDOERS} && echo 127.0.0.1 github.com | sudo tee -a /etc/hosts >/dev/null "
                         f"&& sudo -k && ! sudo -n true 2>/dev/null && echo blocked")
         check("sudoers entry removed; github.com blocked", o == "blocked", o)

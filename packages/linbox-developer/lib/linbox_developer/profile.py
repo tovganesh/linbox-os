@@ -241,8 +241,8 @@ def undo_text(s):
     """How `uninstall` undoes a step."""
     k = s["kind"]
     if k == "apt":
-        return ("removes the packages this step installed, unless another profile or user still uses them "
-                "or removing them would remove anything else; packages you already had are kept")
+        return ("removes the packages this step installed and the packages they brought in, unless another "
+                "profile, user or installed package still needs them; packages you already had are kept")
     if k == "apt-repo":
         return "removes /etc/apt/sources.list.d/linbox-developer-%s.sources" % s["id"]
     if k == "download":
