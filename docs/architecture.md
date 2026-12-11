@@ -257,7 +257,7 @@ manifest.
 | ID | Risk | Mitigation |
 |---|---|---|
 | R1 | **Plasma is heavier than the original XFCE target.** | Ship a curated Plasma subset, not `task-kde-desktop`. Measure idle RAM and boot time in M2 and set a budget. Disable Baloo file indexing by default if it costs too much on 8 GB machines. |
-| R2 | **Some developer tools still need X11.** | Keep Xwayland (D2). Test Android Studio + emulator, JetBrains IDEs, VS Code and Flutter in M3. |
+| R2 | **Some developer tools still need X11.** | Keep Xwayland (D2). Test Android Studio + emulator, JetBrains IDEs, VS Code and Flutter in M3. **Tested in CI (2026-12-11, `profiles-test`, PR #17):** VS Code, Android Studio and a Flutter Linux app connect to Plasma's Wayland compositor without any Linbox settings, so the profiles set no Wayland flags. VS Code also keeps an Xwayland connection open. Android Studio was tested as far as its first-start dialogs. Not tested yet: the Android emulator and other JetBrains IDEs (by hand, tests/README.md). |
 | R3 | **Newer hardware vs Debian stable's 6.12 kernel and its frozen Mesa/firmware.** | Refurbished business laptops are mostly older, which suits it well. Use backports per model only with a test. Track in the hardware DB. |
 | R4 | **Installer gaps.** Calamares has no unattended mode and no TPM unlock, and Wayland-only live sessions are unverified. | Validate in M1. Factory flow per D11. |
 | R5 | **Debian's 2-year release cadence.** Trixie's regular support ends around 2028, before LTS takes over. | Plan the Linbox OS 2 (forky) rebase when forky releases. Test upgrades between majors in CI. |
