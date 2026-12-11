@@ -109,3 +109,7 @@ before a release, and record the results in the PR:
    System shows the Linbox logo.
 3. Repeat with **Encrypt system** ticked (LUKS); GRUB asks for the
    passphrase before the menu.
+4. Wayland (R2), on a machine with KVM: install the android profile, let Android
+   Studio download the SDK, then create and start an emulator. `ls -l /dev/kvm`
+   must show the device. Note whether its window opens and takes input. Do the
+   same with another JetBrains IDE, such as PyCharm, if one is at hand.
