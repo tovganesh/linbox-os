@@ -26,8 +26,15 @@ real sources (Debian, Microsoft, GitHub, Google), about 4 GB in all.
    typed) the fnm download fails. Then github.com is unblocked, Alt+R retries, and the
    install continues from that step without asking for the password again. Uninstall
    (Alt+U, Enter, the password) puts the system back and deletes the download.
+3. The tools in the Plasma session (R2, Wayland and Xwayland). flutter and android are
+   installed again with VS Code, and a new Flutter app is built for Linux. VS Code,
+   Android Studio and the Flutter app are started as from the menu; each must start
+   and connect to the display, and the Flutter app
+   (GTK) must be native Wayland. Whether each runs on Wayland or through Xwayland is
+   recorded under "info", from the sockets its processes are connected to. Then both
+   profiles are uninstalled.
 Screenshots of each stage are saved for a person to look at; results.json has the
-checks, and the leftovers under "info".
+checks, and the leftovers and the R2 results under "info".
 
 Usage: profiles-test.py DISK OVMF_VARS OUTDIR [--tcg]
   DISK and OVMF_VARS are install-test.py's OUTDIR/disk.qcow2 and OUTDIR/OVMF_VARS.fd.
@@ -67,6 +74,71 @@ fi
 sha256sum .bashrc .profile | awk '{print "dotfile", $2, $1}'
 } | LC_ALL=C sort
 """
+# Which display servers an app's processes are connected to (R2), from the unix sockets:
+# a client socket's peer is the server's accepted socket, whose address is the listening
+# path: /run/user/UID/wayland-N for KWin, (@)/tmp/.X11-unix/XN for Xwayland. The app's
+# processes are those whose executable is under PREFIX: a systemd scope does not hold
+# them all (VS Code's main process was not found in the one it was started in).
+# Run as root: probe.py PREFIX [stop]. Prints JSON; "stop" ends the processes instead.
+PROBE = r"""
+import json, os, re, signal, subprocess, sys, time
+def find():
+    found = {}
+    for d in os.listdir("/proc"):
+        try:
+            if d.isdigit() and os.readlink("/proc/%s/exe" % d).startswith(sys.argv[1]):
+                found[int(d)] = (open("/proc/%s/comm" % d).read().strip(),
+                                 os.path.basename(open("/proc/%s/cgroup" % d).read().strip()))
+        except OSError:
+            pass
+    return found
+if sys.argv[2:] == ["stop"]:
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        for pid in find():
+            try:
+                os.kill(pid, sig)
+            except OSError:
+                pass
+        time.sleep(5)
+    sys.exit(1 if find() else 0)
+pids = find()
+rows = []
+for ln in subprocess.run(["ss", "-xpaH"], capture_output=True, text=True).stdout.splitlines():
+    m = re.match(r"\S+\s+\S+\s+\d+\s+\d+\s+(\S+)\s+(\d+)\s+(\S+)\s+(\d+)\s*(.*)$", ln)
+    if m:
+        rows.append((m[1], int(m[2]), int(m[4]), {int(x) for x in re.findall(r"pid=(\d+)", m[5])}))
+path = {inode: local for local, inode, _, _ in rows}
+servers, scopes = set(), set()
+for local, inode, peer, who in rows:
+    p = path.get(peer, "") if peer and who & set(pids) else ""
+    name = "wayland" if re.search(r"/wayland-\d+$", p) else "x11" if re.search(r"\.X11-unix/X\d+$", p) else ""
+    if name:
+        servers.add(name)
+        scopes |= {pids[x][1] for x in who & set(pids)}
+print(json.dumps({"processes": len(pids), "names": sorted({n for n, _ in pids.values()})[:12],
+                  "servers": sorted(servers), "cgroups": sorted(scopes)}))
+"""
+# Start a command as if from Plasma's menu: with plasmashell's environment, in its own
+# systemd user scope (r2-NAME), its output in /tmp/r2-NAME.log.
+LAUNCH = r"""
+import os, subprocess, sys
+pid = subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", "plasmashell"],
+                     capture_output=True, text=True).stdout.split()[0]
+env = dict(x.split("=", 1) for x in open("/proc/%s/environ" % pid).read().split("\0") if "=" in x)
+log = open("/tmp/r2-%s.log" % sys.argv[1], "w")
+subprocess.Popen(["systemd-run", "--user", "--collect", "--scope", "--expand-environment=no",
+                  "--unit=r2-" + sys.argv[1], "--", "sh", "-c", "exec " + sys.argv[2]], env=env, stdout=log, stderr=log,
+                 stdin=subprocess.DEVNULL, start_new_session=True)
+"""
+# The R2 apps: name, command (run in the Plasma session), where its executables are (under
+# the home directory unless absolute), seconds to give it to start.
+R2_APPS = [
+    ("vscode", "code --new-window --disable-workspace-trust", "/usr/share/code/", 40),
+    ("android-studio", "$HOME/.local/bin/studio",
+     ".local/share/linbox-developer/android-studio/", 120),
+    ("flutter-app", "$HOME/r2app/build/linux/x64/release/bundle/r2app", "r2app/", 30),
+]
+
 # Made by running the tools (not by Linbox): reported, not failed.
 TOOL_MADE = ("./.dart-tool", "./.dartServer", "./.flutter", "./.pub-cache", "./.config/flutter",
              "./.config/Code", "./.vscode", "./.npm", "./.java", "./.android", "./.gradle",
@@ -349,8 +421,59 @@ def main():
         rc, o = ser.run("ls -A ~/.cache/linbox-developer 2>&1 || echo gone")
         check("app: uninstall deleted the downloads (the box is ticked by default)", o.endswith("gone"),
               o[-300:])
+
+        # --- R2: the profiles' tools in the Plasma (Wayland) session ---------------------------
+        # Which run natively on Wayland and which through Xwayland is recorded under "info";
+        # each must start and connect to one of them. The Flutter app (GTK) must be native.
+        ser.run("pkill -f bin/linbox-developer-setup || true")
+        rc, o = ser.run(f"echo {PASSWORD} | sudo -S sh -c \"echo '{USER} ALL=(ALL) NOPASSWD: ALL' > {SUDOERS} "
+                        f"&& chmod 440 {SUDOERS}\" 2>/dev/null && sudo -n true && echo ok")
+        check("R2: test-only sudoers entry again, to install the tools", o == "ok", o)
+        rc, o = dev("install flutter --with vscode --yes --accept-license android-studio --accept-license vscode",
+                    "r2-install", 2400)
+        check("R2: flutter and android, with VS Code, install", rc == 0, o[-600:])
+        rc, o = ser.run("cd ~ && rm -rf r2app && ~/.local/bin/flutter create --platforms=linux r2app "
+                        ">/tmp/r2-build.log 2>&1 && cd r2app && ~/.local/bin/flutter build linux --release "
+                        ">>/tmp/r2-build.log 2>&1 && echo built; cd ~; tail -n 3 /tmp/r2-build.log",
+                        timeout=1800 * slow)
+        check("R2: a new Flutter app builds for Linux", o.startswith("built"), o.replace("\n", " | ")[-400:])
+        for name, code in (("probe", PROBE), ("launch", LAUNCH)):
+            ser.run(f"echo {base64.b64encode(code.encode()).decode()} | base64 -d > /tmp/r2-{name}.py")
+        rc, o = ser.run("df -BM --output=avail / | tail -1 | tr -dc 0-9")
+        results["info"]["R2: free disk space (MiB)"] = o
+        check("R2: at least 2 GiB of disk space is free for the apps", o.isdigit() and int(o) >= 2048, o)
+        for name, cmd, where, wait in R2_APPS:
+            prefix = os.path.join(f"/home/{USER}", where)
+            ser.run(f"python3 /tmp/r2-launch.py {name} '{cmd}'")
+            time.sleep(wait * slow)
+            mon.keys("shift")
+            time.sleep(2)
+            shot(f"r2-{name}")
+            rc, o = ser.run(f"sudo -n python3 /tmp/r2-probe.py {prefix}")
+            try:
+                found = json.loads(o)
+            except ValueError:
+                found = {"processes": 0, "servers": [], "error": o[-300:]}
+            results["info"][f"R2: {name}"] = found
+            servers = found.get("servers", [])
+            check(f"R2: {name} runs in the Plasma session ({' and '.join(servers) or 'no display'})",
+                  found.get("processes") and servers, json.dumps(found))
+            if name == "android-studio":  # its error dialog is a window too
+                rc, o = ser.run("grep -A4 -m1 'Start Failed' /tmp/r2-android-studio.log")
+                check("R2: Android Studio started without an error", rc == 1, o)
+            if name == "flutter-app":
+                check("R2: the Flutter app is native Wayland (GTK)", servers == ["wayland"], json.dumps(servers))
+            ser.run(f"sudo -n python3 /tmp/r2-probe.py {prefix} stop")
+        rc, o = ser.run("pgrep -x Xwayland >/dev/null && echo running || echo 'not running'")
+        results["info"]["R2: Xwayland"] = o
+        rc, o = dev("uninstall flutter --yes", "r2-uninstall-flutter")
+        check("R2: flutter uninstalls", rc == 0, o[-600:])
+        rc, o = dev("uninstall android --yes", "r2-uninstall-android")
+        check("R2: android uninstalls", rc == 0, o[-600:])
+        ser.run(f"rm -rf ~/r2app; sudo -n rm -f {SUDOERS}")
         for log in ("web", "python", "flutter", "web-uninstall", "python-uninstall", "flutter-uninstall",
-                    "android-uninstall"):
+                    "android-uninstall", "r2-install", "r2-build", "r2-vscode", "r2-android-studio",
+                    "r2-flutter-app", "r2-uninstall-flutter", "r2-uninstall-android"):
             save(f"{log}.log", f"cat /tmp/{log}.log")
     except Exception as e:  # noqa: BLE001 - report and fail
         check("test harness", False, repr(e))

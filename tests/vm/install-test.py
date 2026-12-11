@@ -2,7 +2,7 @@
 """Install Linbox OS from the live ISO with Calamares, then boot the installed system.
 
 Everything runs in QEMU with UEFI Secure Boot enforced (Microsoft keys enrolled), on
-a blank 20 GB disk. The installer is the real one: it is started from the live
+a blank 32 GB disk. The installer is the real one: it is started from the live
 session's "Install Linbox OS" entry (KRunner), with the shipped configuration, and
 driven with the keyboard. Only these test-only changes are made:
 
@@ -85,7 +85,7 @@ def main():
     disk = os.path.join(out, "disk.qcow2")
     if os.path.exists(disk):
         os.unlink(disk)
-    subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", disk, "20G"], check=True)
+    subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", disk, "32G"], check=True)
     slow = 4 if args.tcg else 1
     qemu, serial_sock, mon_sock = start_qemu(
         out, ovmf_code=args.ovmf_code, ovmf_vars=args.ovmf_vars, memory=args.memory, tcg=args.tcg,
