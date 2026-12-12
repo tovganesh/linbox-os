@@ -1,9 +1,9 @@
 """Access to the running system, behind one small class so tests can replace it.
 
 Reading files, running query commands, and (for the network checks) resolving a
-name and fetching one public file over HTTPS are read-only. Only `linbox update`
-and `linbox migrate` use the rest: running commands with the terminal attached,
-asking the user, and writing their own state files.
+name and fetching one public file over HTTPS are read-only. Only `linbox update`,
+`linbox migrate` and `linbox recovery fix` use the rest: running commands with the
+terminal attached, asking the user, and writing files.
 """
 import os
 import socket
@@ -42,6 +42,28 @@ class Env:
     def glob(self, directory, pattern):
         d = self.path(directory)
         return sorted(d.glob(pattern)) if d.is_dir() else []
+
+    def size(self, p):
+        """Size in bytes; None if it is missing."""
+        try:
+            return self.path(p).stat().st_size
+        except OSError:
+            return None
+
+    def write_file(self, p, content, mode=0o644):
+        """Create or replace a file, all or nothing."""
+        dest = self.path(p)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        tmp = dest.with_name(dest.name + ".linbox-new")
+        try:
+            with open(tmp, "wb") as f:
+                f.write(content)
+                f.flush()
+                os.fsync(f.fileno())
+            os.chmod(tmp, mode)
+            os.replace(tmp, dest)
+        finally:
+            tmp.unlink(missing_ok=True)
 
     def mtime(self, p):
         try:

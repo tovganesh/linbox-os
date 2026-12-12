@@ -1,4 +1,4 @@
-.TH LINBOX 1 "December 2026" "linbox-system 0.2.0" "Linbox OS"
+.TH LINBOX 1 "December 2026" "linbox-system 0.3.0" "Linbox OS"
 .SH NAME
 linbox \- Linbox OS system tool
 .SH SYNOPSIS
@@ -15,6 +15,14 @@ linbox \- Linbox OS system tool
 .B linbox update \-\-check
 .RB [ \-\-json ]
 .br
+.B linbox recovery
+.RB [ \-\-json ]
+.RB [ \-\-offline ]
+.br
+.B linbox recovery fix
+.BR packages | boot | repository
+.RB [ \-\-yes ]
+.br
 .B linbox migrate
 .RB [ \-\-system ]
 .RB [ \-\-list " [" \-\-json ]]
@@ -25,7 +33,10 @@ linbox \- Linbox OS system tool
 .B linbox
 reports on a Linbox OS system and keeps it up to date.
 .BR version ,
-.B doctor
+.BR doctor ,
+.B recovery
+(without
+.BR fix )
 and
 .B update \-\-check
 need no root privileges and change nothing.
@@ -109,6 +120,50 @@ Debian security updates are also installed automatically, by
 Run the pre-flight checks and show what an update would change, from the
 package index as last downloaded. Changes nothing and needs no root.
 .TP
+.B recovery
+Show what is wrong and how to repair it. It runs doctor's checks and two more:
+unmet package dependencies, and what the computer needs to start (a kernel with
+its initramfs, the GRUB menu and, as root, the EFI boot loader).
+Changes nothing and needs no root.
+.TP
+.BR "recovery fix" " WHAT"
+Repair one thing (as root). It shows what it will do and asks first, unless
+.B \-\-yes
+is given. A nearly full disk or a battery below 30% stops
+.B packages
+and
+.B boot
+before anything changes.
+.RS
+.TP
+.B packages
+Finish interrupted package installs
+.RB ( "dpkg \-\-configure \-a" ),
+then complete missing dependencies
+.RB ( "apt\-get \-f install" ).
+If that would remove packages, it continues only when you type
+.BR yes ;
+.B \-\-yes
+never approves removals.
+.TP
+.B boot
+Rebuild the startup image (initramfs) of every installed kernel, and the GRUB
+menu. It does not touch Secure Boot, the EFI partition or the disk's
+partitions, and it does not run in the live session.
+.TP
+.B repository
+Restore
+.I /etc/apt/sources.list.d/linbox.sources
+and the archive keyring from the copies their packages ship, and check them by
+downloading the Linbox package index. Your channel is kept, and the replaced
+files are saved in
+.IR /var/lib/linbox/recovery/ .
+.RE
+.IP
+What to do when the desktop or the computer does not start:
+.UR https://github.com/tovganesh/linbox-os/blob/main/docs/recovery.md
+.UE
+.TP
 .B migrate
 Run the configuration migrations that have not run yet: your own, or with
 .B \-\-system
@@ -146,12 +201,12 @@ current defaults.
 .SH OPTIONS
 .TP
 .B \-\-json
-Print machine-readable JSON instead of text (version, doctor,
+Print machine-readable JSON instead of text (version, doctor, recovery,
 .BR "update \-\-check" ,
 .BR "migrate \-\-list" ).
 .TP
 .B \-\-offline
-(doctor) Skip the network check. Without it, doctor resolves
+(doctor, recovery) Skip the network check. Without it, the command resolves
 .B apt.linbox.in
 and makes one HTTPS request for the repository's InRelease file, the same
 request
@@ -159,23 +214,24 @@ request
 makes. Nothing is sent about the system.
 .TP
 .B \-\-yes
-(update) Do not ask before upgrading. Never approves removing packages.
+(update, recovery fix) Do not ask before making changes. Never approves removing packages.
 .SH EXIT STATUS
 .TP
 .B 0
-Success. For doctor: no check failed (warnings are allowed). For
+Success. For doctor and recovery: no check failed (warnings are allowed). For
 .BR "update \-\-check" :
 an update would not be blocked.
 .TP
 .B 1
-doctor found at least one failed check, or an update or migration failed.
+doctor or recovery found at least one failed check, or an update, repair or
+migration failed.
 .TP
 .B 2
 Usage error.
 .TP
 .B 3
 The command is planned but not implemented yet
-.RB ( recovery ", " support ", " hardware ).
+.RB ( support ", " hardware ).
 .TP
 .B 4
 Stopped before changing anything: root privileges are needed, a pre-flight
@@ -192,6 +248,11 @@ Migrations shipped by packages.
 .TP
 .I /var/lib/linbox/migrations/applied
 System migrations that have run.
+.TP
+.I /var/lib/linbox/recovery/
+Copies of the files that
+.B linbox recovery fix repository
+replaced.
 .TP
 .I ~/.local/state/linbox/migrations/applied
 Your migrations that have run (under

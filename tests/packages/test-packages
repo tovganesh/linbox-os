@@ -16,6 +16,8 @@
 #      hwclock is installed (the installer sets the hardware clock with it)
 #      unattended-upgrades is on, for Debian security updates only
 #   4. `linbox version` and `linbox doctor` report this system accurately
+#   4a. `linbox recovery` repairs a damaged Linbox source and keyring, keeping what it
+#      replaces, and an interrupted install; it asks first
 #   4b. `linbox update` needs root, stops on a failed pre-flight check, and upgrades
 #      everything; migrations run once each (after a first-run baseline), system ones
 #      as root and user ones as the user, with backups
@@ -232,6 +234,47 @@ rc=$?
 set -e
 [ "$rc" -eq 3 ] || fail "unimplemented command exited $rc, expected 3"
 pass "doctor reports a missing keyring; unimplemented commands exit 3"
+
+echo "==> 4a. linbox recovery"
+set +e
+linbox recovery --offline
+rc=$?
+set -e
+[ "$rc" -eq 0 ] || fail "linbox recovery exited $rc on a healthy system"
+# fix repository restores a deleted source and a damaged key, keeping what it replaces.
+lsrc=/etc/apt/sources.list.d/linbox.sources lkey=/usr/share/keyrings/linbox-archive-keyring.asc
+rm "$lsrc" && echo junk > "$lkey"
+set +e
+linbox recovery --offline --json > "$T/recovery.json"
+rc=$?
+linbox recovery fix repository > "$T/fix.log" 2>&1 </dev/null
+rc_ask=$?
+set -e
+[ "$rc" -eq 1 ] || fail "linbox recovery exited $rc with a broken repository, expected 1"
+[ "$(jq -r '.checks[] | select(.check == "repository") | .fix' "$T/recovery.json")" = repository ] ||
+	fail "linbox recovery does not name the repair"
+if [ "$rc_ask" -ne 4 ] || [ -e "$lsrc" ]; then fail "fix repository ran without asking (rc=$rc_ask)"; fi
+# Its last step downloads the index: that part may fail here, the files must be back.
+linbox recovery fix repository --yes > "$T/fix.log" 2>&1 || cat "$T/fix.log"
+for pkg in linbox-keyring linbox-repository; do
+	v=$(dpkg --verify "$pkg")
+	[ -z "$v" ] || fail "fix repository left $pkg changed: $v"
+done
+grep -qx junk /var/lib/linbox/recovery/*"$lkey" || fail "the replaced keyring was not kept"
+rm -r /var/lib/linbox/recovery
+# The index it downloaded, if any: the steps below start without one.
+rm -f /var/lib/apt/lists/apt.linbox.in_*
+# fix packages finishes a package that was only unpacked.
+(cd "$T" && apt-get -q download hello >/dev/null 2>&1) || fail "cannot download hello"
+dpkg --unpack "$T"/hello_*.deb >/dev/null
+set +e
+linbox recovery fix packages --yes > "$T/fix.log" 2>&1
+rc=$?
+set -e
+[ "$rc" -eq 0 ] || { cat "$T/fix.log" >&2; fail "fix packages exited $rc"; }
+[ "$(dpkg-query -W -f '${db:Status-Status}' hello)" = installed ] || fail "fix packages did not configure hello"
+apt-get purge -y -q hello >/dev/null
+pass "linbox recovery finds and repairs a damaged repository and an interrupted install"
 
 echo "==> 4b. linbox update and linbox migrate"
 [ -L /etc/systemd/system/multi-user.target.wants/linbox-migrate.service ] || fail "linbox-migrate.service not enabled"

@@ -35,7 +35,7 @@ jobs:
           # Sourced, so it has no shebang.
           shellcheck -s sh packages/linbox-system/lib/migrations/lib.sh
       - name: python syntax
-        run: python3 -m py_compile tests/vm/boot-test.py tests/vm/install-test.py tests/vm/profiles-test.py tests/vm/vmlib.py tools/dep-closure.py packages/linbox-system/lib/linbox/*.py packages/linbox-system/bin/linbox packages/linbox-system/tests/*.py packages/linbox-developer/lib/linbox_developer/*.py packages/linbox-developer/lib/linbox_developer_setup/*.py packages/linbox-developer/bin/linbox-developer packages/linbox-developer/bin/linbox-developer-setup packages/linbox-developer/libexec/linbox-developer-helper packages/linbox-developer/tests/*.py tests/packages/check-calamares-config.py
+        run: python3 -m py_compile tests/vm/boot-test.py tests/vm/install-test.py tests/vm/profiles-test.py tests/vm/recovery-test.py tests/vm/vmlib.py tools/dep-closure.py packages/linbox-system/lib/linbox/*.py packages/linbox-system/bin/linbox packages/linbox-system/tests/*.py packages/linbox-developer/lib/linbox_developer/*.py packages/linbox-developer/lib/linbox_developer_setup/*.py packages/linbox-developer/bin/linbox-developer packages/linbox-developer/bin/linbox-developer-setup packages/linbox-developer/libexec/linbox-developer-helper packages/linbox-developer/tests/*.py tests/packages/check-calamares-config.py
 
   build:
     needs: lint
@@ -138,6 +138,8 @@ jobs:
           path: iso
       - name: Install test (Calamares, then boot the installed system with Secure Boot)
         run: python3 tests/vm/install-test.py iso/*.iso install-test --keep-disk
+      - name: Recovery test (linbox recovery repairs a broken system; works on a copy of the disk)
+        run: python3 tests/vm/recovery-test.py iso/*.iso install-test/disk.qcow2 install-test/OVMF_VARS.fd recovery-test
       - name: Profiles test (M3 exit; each developer profile installed and uninstalled on the installed system)
         run: python3 tests/vm/profiles-test.py install-test/disk.qcow2 install-test/OVMF_VARS.fd profiles-test
       - name: Upload install test results
@@ -150,6 +152,17 @@ jobs:
             install-test/results.json
             install-test/calamares-session.log
             install-test/*.png
+          retention-days: 14
+      - name: Upload recovery test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: recovery-test
+          path: |
+            recovery-test/*.log
+            recovery-test/results.json
+            recovery-test/*.png
+          if-no-files-found: ignore
           retention-days: 14
       - name: Upload profiles test results
         if: always()

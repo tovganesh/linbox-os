@@ -1,1 +1,2 @@
 sources/linbox.sources etc/apt/sources.list.d/
+sources/linbox.sources usr/share/linbox-repository/

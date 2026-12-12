@@ -71,11 +71,16 @@ IDs (D1…) and risk IDs (R1…) refer to [architecture.md](architecture.md).
   deletes the profile's downloads unless asked to keep them (0.2.2).
 - Wayland and Xwayland compatibility testing of the profile tools (R2):
   Android Studio + emulator, JetBrains IDEs, VS Code, Flutter.
+  Done in CI (PR #17): VS Code, Android Studio and a Flutter Linux app run on
+  Wayland with no extra settings. Still to test by hand: the Android emulator
+  and other JetBrains IDEs.
 - `linbox update` (pre-flight checks plus migrations), `linbox recovery` docs
   and helpers, a fuller `linbox doctor`.
   Done: `linbox update` and `linbox migrate` (the migration framework, with a
   boot unit and a per-user login unit), and unattended-upgrades for Debian
-  security updates only.
+  security updates only. `linbox recovery`, with repairs for packages, startup
+  and the Linbox repository ([recovery.md](recovery.md)).
+- `linbox support`: a local, redacted report to attach to a bug.
 - **Exit:** each profile installs and uninstalls cleanly in a fresh VM, and a
   failure-injection test shows errors and lets the user retry. Met: the
   `install-test` CI job runs `tests/vm/profiles-test.py` on the system it has
@@ -83,8 +88,8 @@ IDs (D1…) and risk IDs (R1…) refer to [architecture.md](architecture.md).
   with the command, then Developer Setup is driven in Plasma through a blocked
   download, Retry and uninstall. The first runs found uninstall leftovers
   (dependencies, apt marks, empty folders), fixed in linbox-developer 0.2.1.
-  Still to do in M3: the Wayland/Xwayland tests (R2), `linbox recovery` and a
-  fuller `linbox doctor`.
+  Still to do in M3: a fuller `linbox doctor`, `linbox support`, and the hand
+  tests above.
 
 ## M4 — Hardware validation (Phase 4)
 

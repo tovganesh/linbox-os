@@ -21,6 +21,7 @@ professionally refurbished business laptops.
   and why
 - [Milestone plan](docs/roadmap.md)
 - [Hardware compatibility](docs/hardware-compatibility.md)
+- [Repairing Linbox OS](docs/recovery.md)
 - [Build guide](docs/build-guide.md) · [Release process](docs/release-process.md) · [Security](docs/security.md)
 - [Contributing](CONTRIBUTING.md)
 

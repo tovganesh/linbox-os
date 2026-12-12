@@ -3,6 +3,10 @@ import json
 
 LINBOX_SOURCES = "/etc/apt/sources.list.d/linbox.sources"
 LINBOX_HOST = "apt.linbox.in"
+KEYRING = "/usr/share/keyrings/linbox-archive-keyring.asc"
+# The same two files again, as their packages ship them, to repair the ones in use.
+KEYRING_COPY = "/usr/share/linbox-keyring/linbox-archive-keyring.asc"
+SOURCES_COPY = "/usr/share/linbox-repository/linbox.sources"
 CHANNELS = {"trixie": "stable", "trixie-testing": "testing"}
 
 
