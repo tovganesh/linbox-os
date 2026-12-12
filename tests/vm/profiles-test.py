@@ -361,18 +361,26 @@ def main():
             mon.type(PASSWORD + "\n")
             time.sleep(5)
 
-        mon.keys("alt-spc")
-        time.sleep(3)
-        mon.type("Developer Setup")
-        time.sleep(4)
-        mon.keys("ret")
+        # KRunner, twice at most: once, a first run missed the typing (PR #18).
         started = False
-        for _ in range(30 * slow):
-            rc, o = ser.run("pgrep -f bin/linbox-developer-setup >/dev/null && echo running")
-            if o == "running":
-                started = True
+        for attempt in (1, 2):
+            mon.keys("alt-spc")
+            time.sleep(3 * attempt)
+            mon.type("Developer Setup")
+            time.sleep(4 * attempt)
+            mon.keys("ret")
+            for _ in range(30 * slow):
+                rc, o = ser.run("pgrep -f bin/linbox-developer-setup >/dev/null && echo running")
+                if o == "running":
+                    started = True
+                    break
+                time.sleep(2)
+            if started:
                 break
+            shot("krunner-%d" % attempt)
+            mon.keys("esc")
             time.sleep(2)
+        results["info"]["Developer Setup: KRunner attempts"] = attempt
         if not check("Developer Setup starts from its menu entry", started):
             raise RuntimeError("Developer Setup did not start")
         time.sleep(8)

@@ -21,10 +21,13 @@ Description: Linbox OS system tool
     broken packages, disk space, battery) and after (package database,
     migrations). It shows the plan first, never removes a package without
     the user typing "yes", and never cleans up automatically;
+  * linbox recovery: finds what is wrong (read-only), and repairs interrupted
+    package installs, the initramfs and GRUB menu, or the Linbox repository
+    settings. It shows what it will do and asks first;
   * linbox migrate: runs the numbered configuration migrations that Linbox
     packages ship, once each: system ones at boot and after linbox update,
     per-user ones when the user logs in.
  .
- version, doctor and update --check accept --json. Commands that are planned
- but not implemented yet exit with status 3 and say so. linbox doctor changes
- nothing; with --offline it makes no network requests.
+ version, doctor, recovery and update --check accept --json. Commands that
+ are planned but not implemented yet exit with status 3 and say so. linbox
+ doctor changes nothing; with --offline it makes no network requests.
