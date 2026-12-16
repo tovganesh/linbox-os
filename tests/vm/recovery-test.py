@@ -175,7 +175,7 @@ def main():
         rc, o = ser.run(
             "mkdir -p /tmp/bad/DEBIAN && printf 'Package: lbx-bad\\nVersion: 1\\nArchitecture: all\\n"
             "Maintainer: test <os@linbox.in>\\nDepends: lbx-does-not-exist\\nDescription: test\\n' "
-            "> /tmp/bad/DEBIAN/control && dpkg-deb -b /tmp/bad /tmp/bad.deb >/dev/null && "
+            "> /tmp/bad/DEBIAN/control && dpkg-deb --root-owner-group -b /tmp/bad /tmp/bad.deb >/dev/null && "
             "sudo dpkg --unpack /tmp/bad.deb >/dev/null 2>&1; "
             "dpkg-query -W -f='${db:Status-Abbrev}' lbx-bad")
         check("packages: a package that can only be removed is unpacked", o.startswith("iU"), o)
@@ -211,7 +211,12 @@ def main():
         rc, efi = ser.run("findmnt -no SOURCE /boot/efi")
         ser.run(BREAK_BOOT)
         check("live: the broken system shuts down", power_off())
-        boot("live", live=True)
+        mon = boot("live", live=True)
+        for _ in range(24 * slow):  # the ISO's menu waits for Enter
+            time.sleep(5)
+            if ser.wait_for(r"Linux version", 0.1):
+                break
+            mon.keys("ret")
         need("live: the ISO boots to a login", ser.login(LIVE_USER, LIVE_PASS, 900 * slow))
         ser.run("sudo dmesg --console-level emerg")
         rc, o = ser.run("sudo linbox recovery fix boot --yes")
