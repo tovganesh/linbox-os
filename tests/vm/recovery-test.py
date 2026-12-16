@@ -175,7 +175,7 @@ def main():
         rc, o = ser.run(
             "mkdir -p /tmp/bad/DEBIAN && printf 'Package: lbx-bad\\nVersion: 1\\nArchitecture: all\\n"
             "Maintainer: test <os@linbox.in>\\nDepends: lbx-does-not-exist\\nDescription: test\\n' "
-            "> /tmp/bad/DEBIAN/control && dpkg-deb --root-owner-group -b /tmp/bad /tmp/bad.deb >/dev/null && "
+            "> /tmp/bad/DEBIAN/control && dpkg-deb --root-owner-group -b /tmp/bad /tmp/bad.deb >/dev/null 2>&1 && "
             "sudo dpkg --unpack /tmp/bad.deb >/dev/null 2>&1; "
             "dpkg-query -W -f='${db:Status-Abbrev}' lbx-bad")
         check("packages: a package that can only be removed is unpacked", o.startswith("iU"), o)
