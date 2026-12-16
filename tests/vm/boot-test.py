@@ -115,7 +115,7 @@ def main():
         except (ValueError, KeyError, TypeError):
             doc = {}
         results["info"]["doctor"] = {k: [v["status"], v["summary"]] for k, v in doc.items()}
-        check("linbox doctor runs", rc in (0, 1) and len(doc) == 8, "rc=%s" % rc)
+        check("linbox doctor runs", rc in (0, 1) and len(doc) == 15, "rc=%s, %d checks" % (rc, len(doc)))
         if doc:
             _, failed = ser.run("systemctl --failed --no-legend --plain | awk '{print $1}'")
             check("doctor: failed units accurate",
@@ -126,6 +126,10 @@ def main():
             check("doctor: zram reported", doc["memory"]["data"].get("zram") is True, doc["memory"]["summary"])
             check("doctor: secure boot enabled", doc["secure-boot"]["status"] == "ok",
                   doc["secure-boot"]["summary"])
+            check("doctor: the live session has no startup or dependency problems",
+                  doc["boot"]["status"] == "skip" and doc["dependencies"]["status"] == "ok"
+                  and doc["restart"]["status"] == "ok",
+                  "; ".join(doc[k]["summary"] for k in ("boot", "dependencies", "restart")))
             check("doctor: repository configured", doc["repository"]["status"] == "ok",
                   doc["repository"]["summary"])
             check("doctor: repository reachable", doc["network"]["status"] == "ok", doc["network"]["summary"])

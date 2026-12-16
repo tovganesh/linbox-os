@@ -47,7 +47,7 @@ After a kernel update, the previous kernel is still installed and can be started
 
 1. Restart. When the **Linbox OS GNU/Linux** menu shows, choose
    **Advanced options for Linbox OS GNU/Linux**.
-2. Choose the entry with the lower version number, without "recovery mode".
+2. Choose the entry with the lower version number.
 
 If that works, run `sudo linbox recovery fix boot` and restart normally. A fresh
 install has one kernel only, so there is no older one until the first kernel
@@ -92,13 +92,18 @@ and then `update-grub` in step 4 instead.
 
 ## Rescue mode
 
-GRUB's "recovery mode" entries and `systemctl rescue` need the root account, which
-Linbox OS leaves locked: you use `sudo` instead. Rescue mode may say that the root
-account is locked, and not open a shell. Use the live USB.
+Rescue mode (`systemctl rescue`) and emergency mode need the root account, which
+Linbox OS leaves locked: you use `sudo` instead. They say "Cannot open access to
+console, the root account is locked", and don't open a shell. Use the live USB. The
+GRUB menu has no "recovery mode" entries for the same reason.
+
+Emergency mode usually means that a disk in `/etc/fstab` was not found. Repair that
+from the live USB too: mount the system partition (steps 1 to 3 above) and correct
+`/mnt/etc/fstab`.
 
 ## What has been tested
 
 The CI job `install-test` breaks an installed system in a virtual machine and
 checks that each repair works, the live USB steps included
 ([tests/vm/recovery-test.py](../tests/vm/recovery-test.py)). Not tested yet: an
-encrypted disk, starting an older kernel, and real hardware.
+encrypted disk, repairing `/etc/fstab`, starting an older kernel, and real hardware.

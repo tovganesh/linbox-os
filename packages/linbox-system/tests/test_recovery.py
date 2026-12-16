@@ -31,8 +31,8 @@ class Base(unittest.TestCase):
         env.write("/boot/vmlinuz-" + VER, "k")
         env.write("/boot/initrd.img-" + VER, "i")
         env.write("/usr/lib/modules/%s/modules.dep" % VER, "")
-        env.write(recovery.GRUB_CFG, "linux /boot/vmlinuz-%s root=UUID=1\n" % VER)
-        env.write(recovery.SHIM, "s")
+        env.write(doctor.GRUB_CFG, "linux /boot/vmlinuz-%s root=UUID=1\n" % VER)
+        env.write(doctor.SHIM, "s")
         env.write(sysinfo.KEYRING_COPY, KEY)
         env.write(sysinfo.SOURCES_COPY, SOURCES)
         self.lines = []
@@ -47,12 +47,12 @@ class Base(unittest.TestCase):
         return [argv for argv, _ in self.env.live]
 
     def status(self, check):
-        return {r.check: r for r in recovery.run_all(self.env, offline=True)}[check]
+        return {r.check: r for r in doctor.run_all(self.env, offline=True)}[check]
 
 
 class TestGuide(Base):
     def test_healthy(self):
-        results = recovery.run_all(self.env, offline=True)
+        results = doctor.run_all(self.env, offline=True)
         self.assertEqual([r.check for r in results if r.status in ("warn", "fail")], [])
         self.assertIn("No problems found", recovery.render(results))
         self.assertEqual(self.calls(), [])
@@ -75,13 +75,13 @@ class TestGuide(Base):
         self.assertIsNone(recovery.repair_for(self.status("packages")))
 
     def test_boot_problems(self):
-        self.env.write(recovery.GRUB_CFG, "")
+        self.env.write(doctor.GRUB_CFG, "")
         self.assertIn("missing or empty", self.status("boot").summary)
-        self.env.write(recovery.GRUB_CFG, "menuentry x\n")
+        self.env.write(doctor.GRUB_CFG, "menuentry x\n")
         self.assertIn("not in the GRUB menu", self.status("boot").summary)
 
     def test_missing_shim_is_reported_to_root_without_a_repair(self):
-        self.env.path(recovery.SHIM).unlink()
+        self.env.path(doctor.SHIM).unlink()
         r = self.status("boot")
         self.assertEqual(r.status, "fail")
         self.assertIsNone(recovery.repair_for(r))
@@ -90,8 +90,13 @@ class TestGuide(Base):
 
     def test_container_has_nothing_to_boot(self):
         self.env.path("/boot/vmlinuz-" + VER).unlink()
-        self.env.path(recovery.GRUB_CFG).unlink()
+        self.env.path(doctor.GRUB_CFG).unlink()
         self.env.path("/boot/grub").rmdir()
+        self.assertEqual(self.status("boot").status, "skip")
+
+    def test_live_session_is_skipped(self):
+        self.env.path("/usr/lib/live/boot").mkdir(parents=True)
+        self.env.path(doctor.GRUB_CFG).unlink()
         self.assertEqual(self.status("boot").status, "skip")
 
     def test_changed_keyring(self):

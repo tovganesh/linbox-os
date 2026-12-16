@@ -79,7 +79,9 @@ IDs (D1…) and risk IDs (R1…) refer to [architecture.md](architecture.md).
   Done: `linbox update` and `linbox migrate` (the migration framework, with a
   boot unit and a per-user login unit), and unattended-upgrades for Debian
   security updates only. `linbox recovery`, with repairs for packages, startup
-  and the Linbox repository ([recovery.md](recovery.md)).
+  and the Linbox repository ([recovery.md](recovery.md)). A fuller
+  `linbox doctor`: dependencies, security updates, pending restart, startup,
+  clock, disk health and battery wear.
 - `linbox support`: a local, redacted report to attach to a bug.
 - **Exit:** each profile installs and uninstalls cleanly in a fresh VM, and a
   failure-injection test shows errors and lets the user retry. Met: the
@@ -88,8 +90,7 @@ IDs (D1…) and risk IDs (R1…) refer to [architecture.md](architecture.md).
   with the command, then Developer Setup is driven in Plasma through a blocked
   download, Retry and uninstall. The first runs found uninstall leftovers
   (dependencies, apt marks, empty folders), fixed in linbox-developer 0.2.1.
-  Still to do in M3: a fuller `linbox doctor`, `linbox support`, and the hand
-  tests above.
+  Still to do in M3: `linbox support` and the hand tests above.
 
 ## M4 — Hardware validation (Phase 4)
 

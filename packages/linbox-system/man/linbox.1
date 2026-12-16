@@ -1,4 +1,4 @@
-.TH LINBOX 1 "December 2026" "linbox-system 0.3.0" "Linbox OS"
+.TH LINBOX 1 "December 2026" "linbox-system 0.4.0" "Linbox OS"
 .SH NAME
 linbox \- Linbox OS system tool
 .SH SYNOPSIS
@@ -67,9 +67,16 @@ Run read-only health checks and print one line per check with its status:
 Problems come with a suggested command; doctor never runs it for you.
 The checks are: the Linbox repository configuration and its archive keyring;
 the age of the downloaded package index; the dpkg database and held packages;
-free space on /, /var, /home, /boot and /boot/efi (where mounted separately);
-memory and swap; failed systemd units; network access to the repository; and
-the Secure Boot state.
+unmet package dependencies; whether security updates install automatically and
+ran in the last 14 days; a restart needed for a new kernel or an update; what the
+computer needs to start (a kernel with its initramfs, the GRUB menu and, as root,
+the EFI boot loader); the Secure Boot state; failed systemd units; free space on
+/, /var, /home, /boot and /boot/efi (where mounted separately); the drives' own
+health reports (SMART, read through
+.BR udisksd (8);
+serial numbers are left out); memory and swap; how much of its original charge
+the battery holds; whether the clock is synchronized; and network access to the
+repository.
 .TP
 .B update
 Update the system (as root). It runs these steps and stops at the first problem:
@@ -121,9 +128,8 @@ Run the pre-flight checks and show what an update would change, from the
 package index as last downloaded. Changes nothing and needs no root.
 .TP
 .B recovery
-Show what is wrong and how to repair it. It runs doctor's checks and two more:
-unmet package dependencies, and what the computer needs to start (a kernel with
-its initramfs, the GRUB menu and, as root, the EFI boot loader).
+Show what is wrong and how to repair it. It runs the same checks as doctor,
+and names the repair for each problem that has one.
 Changes nothing and needs no root.
 .TP
 .BR "recovery fix" " WHAT"

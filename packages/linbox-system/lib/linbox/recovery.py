@@ -1,7 +1,6 @@
 """`linbox recovery`: what is wrong and how to repair it, and three repairs.
 
-`linbox recovery` is read-only: doctor's checks plus two more (unmet dependencies and
-what the computer needs to start), with the repair for each problem.
+`linbox recovery` is read-only: doctor's checks, with the repair for each problem.
 
 `linbox recovery fix WHAT` (as root) shows what it will do and asks first:
   packages    finish interrupted installs (dpkg --configure -a), then apt-get -f install.
@@ -16,71 +15,14 @@ import shutil
 import time
 
 from . import doctor, sysinfo, update
+from .doctor import GUIDE
 
 FIXES = ("packages", "boot", "repository")
-GUIDE = "https://github.com/tovganesh/linbox-os/blob/main/docs/recovery.md"
 BACKUPS = "/var/lib/linbox/recovery"
-GRUB_CFG = "/boot/grub/grub.cfg"
-SHIM = "/boot/efi/EFI/debian/shimx64.efi"
 EXIT_FAILED, EXIT_STOPPED = 1, 4
 
 
-# --- checks ------------------------------------------------------------------
-
-def check_dependencies(env):
-    title = "Package dependencies"
-    if not env.exists("/var/lib/dpkg/status"):
-        return doctor.Result("dependencies", title, "skip", "no package database")
-    plan, err = update.simulate(env, ["install", "-f"])
-    hint = "sudo linbox recovery fix packages"
-    if plan is None:
-        return doctor.Result("dependencies", title, "fail", "apt cannot work out the dependencies",
-                             details=(err or "").strip().splitlines()[-5:], hint=hint)
-    if update.plan_size(plan):
-        return doctor.Result("dependencies", title, "fail", "some packages have unmet dependencies",
-                             data={"plan": plan}, hint=hint)
-    return doctor.Result("dependencies", title, "ok", "complete")
-
-
-def kernels(env):
-    """Installed kernels as [(version, has modules, has an initramfs)]."""
-    rows = []
-    for f in env.glob("/boot", "vmlinuz-*"):
-        ver = f.name[len("vmlinuz-"):]
-        rows.append((ver, env.exists("/usr/lib/modules/" + ver), env.exists("/boot/initrd.img-" + ver)))
-    return rows
-
-
-def check_boot(env):
-    title = "Starting up"
-    found = kernels(env)
-    data = {"kernels": [k[0] for k in found]}
-    if not found and not env.exists("/boot/grub"):
-        return doctor.Result("boot", title, "skip", "no kernel or GRUB here (a container?)", data=data)
-    problems, hint = [], "sudo linbox recovery fix boot"
-    if not found:
-        problems.append("no kernel in /boot")
-        hint = "Install one: sudo apt install linux-image-amd64; see " + GUIDE
-    problems += ["kernel %s has no initramfs" % ver for ver, modules, initrd in found if modules and not initrd]
-    if not env.size(GRUB_CFG):
-        problems.append("%s is missing or empty" % GRUB_CFG)
-    else:
-        menu = env.read_text(GRUB_CFG)  # only root can read it
-        if menu is not None:
-            problems += ["kernel %s is not in the GRUB menu" % ver
-                         for ver, modules, _ in found if modules and "vmlinuz-" + ver not in menu]
-    if not problems and env.exists("/sys/firmware/efi") and env.is_root() and not env.exists(SHIM):
-        # fix boot leaves the boot loader alone, so this one has no automatic repair.
-        problems.append("%s is missing, or the EFI partition is not mounted" % SHIM)
-        hint = "See " + GUIDE
-    if problems:
-        return doctor.Result("boot", title, "fail", "; ".join(problems), data=data, hint=hint)
-    return doctor.Result("boot", title, "ok", "%d kernel(s), with initramfs and GRUB menu" % len(found), data=data)
-
-
-def run_all(env, offline=False):
-    return doctor.run_all(env, offline) + [check_dependencies(env), check_boot(env)]
-
+# --- report ------------------------------------------------------------------
 
 REPAIR = {"packages": "packages", "dependencies": "packages", "boot": "boot", "repository": "repository"}
 
@@ -201,7 +143,7 @@ def fix_packages(env, yes, out):
         changed = True
 
     audit, journal = interrupted(env)
-    dependencies = check_dependencies(env)
+    dependencies = doctor.check_dependencies(env)
     if audit or journal or dependencies.status == "fail":
         out("\nSome packages are still broken:")
         out("\n".join("    " + ln for ln in audit.splitlines()) or "    " + dependencies.summary)
@@ -217,7 +159,7 @@ def fix_boot(env, yes, out):
         out("Stopped: this is the live session, not an installed system.\n"
             "To repair the installed system from here, see %s" % GUIDE)
         return EXIT_STOPPED
-    found = kernels(env)
+    found = doctor.kernels(env)
     usable = [(ver, initrd) for ver, modules, initrd in found if modules]
     if not usable:
         out("Stopped: no installed kernel found in /boot. See %s" % GUIDE)
@@ -239,7 +181,7 @@ def fix_boot(env, yes, out):
         if rc != 0:
             out("\nStopped: %s failed (exit status %s). See %s" % (argv[0], rc, GUIDE))
             return EXIT_FAILED
-    result = check_boot(env)
+    result = doctor.check_boot(env)
     if result.status == "fail":
         out("\nNot everything is repaired: %s. See %s" % (result.summary, GUIDE))
         return EXIT_FAILED

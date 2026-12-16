@@ -6,7 +6,9 @@ It boots a copy-on-write overlay of the disk that install-test.py --keep-disk le
 QEMU/OVMF with Secure Boot enforced, so that disk does not change. With a test-only
 sudoers entry on the serial console:
 
-1. The fresh system: `linbox recovery` finds no failures and no repairs to make.
+1. The fresh system: `linbox recovery` finds no failures and no repairs to make. An
+   extra NVMe drive is healthy for `linbox doctor`, then reported when QEMU makes it
+   warn that it is failing.
 2. fix repository: linbox.sources is deleted and the archive keyring is overwritten.
    `linbox recovery` reports it, the fix restores both and keeps the overwritten file,
    and apt can download the Linbox index again.
@@ -65,6 +67,9 @@ def main():
     overlay = os.path.join(out, "disk.qcow2")
     subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", "-F", "qcow2",
                     "-b", os.path.abspath(args.disk), overlay], check=True)
+    nvme = os.path.join(out, "nvme.img")
+    with open(nvme, "wb") as f:
+        f.truncate(64 * 1024 * 1024)
     results = {"checks": {}, "info": {}}
     qemu = ser = None
 
@@ -83,6 +88,9 @@ def main():
         vars_file = args.live_ovmf_vars if live else args.ovmf_vars
         drives = ["-drive", f"if=none,id=hd,file={overlay},format=qcow2",
                   "-device", f"virtio-blk-pci,drive=hd,bootindex={2 if live else 1}"]
+        if stage == "installed":  # for doctor's disk health check
+            drives += ["-drive", f"if=none,id=nv,file={nvme},format=raw",
+                       "-device", "nvme,id=nvme0,serial=lbxserial1,drive=nv"]
         if live:
             drives += ["-drive", f"if=none,id=cd,media=cdrom,readonly=on,file={args.iso}",
                        "-device", "ide-cd,drive=cd,bootindex=1"]
@@ -144,6 +152,26 @@ def main():
         check("a fresh system needs no repair", rc == 0 and st and not any(f for _, f in st.values()), json.dumps(st))
         rc, o = ser.run("linbox recovery --offline")
         check("linbox recovery runs as a user and names the guide", rc == 0 and "docs/recovery.md" in o, o[-400:])
+
+        # doctor's disk health check, with a real NVMe drive whose warning QEMU can set.
+        def disk_health(warning):
+            mon.cmd(f"qom-set /machine/peripheral/nvme0 smart_critical_warning {warning}")
+            ser.run("for d in $(busctl --system --list tree org.freedesktop.UDisks2 | grep /drives/.*NVMe); do "
+                    "sudo busctl --system call org.freedesktop.UDisks2 $d org.freedesktop.UDisks2.NVMe.Controller "
+                    "SmartUpdate 'a{sv}' 0; done")
+            rc, o = ser.run("linbox doctor --offline --json")
+            try:
+                found = {c["check"]: c for c in json.loads(o)["checks"]}["disk-health"]
+            except (ValueError, KeyError):
+                return "", o[-300:]
+            return found["status"], json.dumps(found)
+        st, o = disk_health(0)
+        check("disk health: a healthy NVMe drive is ok, without its serial number",
+              st == "ok" and "lbxserial" not in o, o)
+        st, o = disk_health(4)  # bit 2: reliability degraded
+        check("disk health: a failing NVMe drive is reported", st == "fail" and "Back up" in o, o)
+        st, o = disk_health(0)
+        check("disk health: ok again", st == "ok", o)
 
         # --- 2. Repository ----------------------------------------------------------
         ser.run(f"sudo rm {SOURCES}; echo junk | sudo tee {KEYRING} >/dev/null")
@@ -247,8 +275,9 @@ def main():
     finally:
         if qemu:
             stop_qemu(qemu)
-        if os.path.exists(overlay):
-            os.unlink(overlay)
+        for f in (overlay, nvme):
+            if os.path.exists(f):
+                os.unlink(f)
 
     ok = all(c["ok"] for c in results["checks"].values())
     results["result"] = "pass" if ok else "fail"
