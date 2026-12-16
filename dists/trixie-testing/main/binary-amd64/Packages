@@ -209,19 +209,19 @@ Description: Linbox OS installer settings for Calamares (live media only)
  The installer removes this package from the installed system.
 
 Package: linbox-keyring
-Version: 0.1.0
+Version: 0.1.1
 Architecture: all
 Maintainer: Linbox OS Developers <os@linbox.in>
-Installed-Size: 10
+Installed-Size: 12
 Multi-Arch: foreign
 Homepage: https://github.com/tovganesh/linbox-os
 Priority: optional
 Section: misc
-Filename: pool/main/l/linbox-keyring/linbox-keyring_0.1.0_all.deb
-Size: 2224
-SHA256: be03f564c98dfb8791aa32aca8004fb1d458df06a210969a2d9702cfee110638
-SHA1: 925720e8bb2e0791580183b2851b26f7d0774954
-MD5sum: bc85be11ace0908a51282dea95fe12e1
+Filename: pool/main/l/linbox-keyring/linbox-keyring_0.1.1_all.deb
+Size: 2348
+SHA256: bd0e5ad4490a763f56747df3d417a89f6c59b134b70986b0eda3a801a3dafb17
+SHA1: 99ba28033a9f9667a22312d08b0f86c36c5433f6
+MD5sum: 07f504223c311cee91003b2460656ed2
 Description: Linbox OS archive signing keys
  OpenPGP public keys that sign the Linbox OS APT repository
  (https://apt.linbox.in). APT uses them through the Signed-By field in
@@ -229,19 +229,19 @@ Description: Linbox OS archive signing keys
  repository only, never for other repositories.
 
 Package: linbox-repository
-Version: 0.1.0
+Version: 0.1.1
 Architecture: all
 Maintainer: Linbox OS Developers <os@linbox.in>
-Installed-Size: 13
+Installed-Size: 15
 Depends: linbox-keyring
 Homepage: https://github.com/tovganesh/linbox-os
 Priority: optional
 Section: admin
-Filename: pool/main/l/linbox-repository/linbox-repository_0.1.0_all.deb
-Size: 1820
-SHA256: ede659dd29f82d381fa685647f43a2bb79891e85cf47a969d66f616ff4e8684d
-SHA1: 514cb3eafdd6c04f1b847a116fd2ea2e72e9496e
-MD5sum: 477e80b2110747c76060e0ed0bfdf4bb
+Filename: pool/main/l/linbox-repository/linbox-repository_0.1.1_all.deb
+Size: 1968
+SHA256: 69cb53b51b811e68452f857f335d0ad2c8e5ac20a6c2aa00dd2ff5e7d23ef680
+SHA1: dc051b40e95b234f11a74b806ecd2e8ab4f18cd0
+MD5sum: 7e4fb58fda141640b5408d423fa5a7a9
 Description: APT source for the Linbox OS repository
  Adds https://apt.linbox.in to APT as /etc/apt/sources.list.d/linbox.sources,
  restricted to the Linbox archive keys by Signed-By. Debian packages keep
@@ -269,19 +269,19 @@ Description: Linbox OS build-spike marker (M1 only)
  It will be removed once the real linbox-* packages exist (M2).
 
 Package: linbox-system
-Version: 0.2.0
+Version: 0.3.0
 Architecture: all
 Maintainer: Linbox OS Developers <os@linbox.in>
-Installed-Size: 75
+Installed-Size: 93
 Depends: python3 (>= 3.11), ca-certificates, apt (>= 3.0), init-system-helpers (>= 1.52)
 Homepage: https://github.com/tovganesh/linbox-os
 Priority: optional
 Section: admin
-Filename: pool/main/l/linbox-system/linbox-system_0.2.0_all.deb
-Size: 18976
-SHA256: d02374fc4a09211b4c8b25efc0c8886bc98dceb071c726062c76e7156d881545
-SHA1: 0d6374f07d5ec1ce286b43c667306d8f34a3d236
-MD5sum: 96c38b0249a546e689ff93a184a6ebd7
+Filename: pool/main/l/linbox-system/linbox-system_0.3.0_all.deb
+Size: 23704
+SHA256: da03297face3cc59657917f69d7e5068ca4c2c0ad1322a1de829780f27ad869a
+SHA1: 5f747c67b1021dfb2274281df0d81446ceab6c21
+MD5sum: 2c9977bde610a9c2f728f3f543fa60bc
 Description: Linbox OS system tool
  The linbox command for Linbox OS:
   * linbox version: the Linbox OS release, update channel, image build and
@@ -293,11 +293,14 @@ Description: Linbox OS system tool
     broken packages, disk space, battery) and after (package database,
     migrations). It shows the plan first, never removes a package without
     the user typing "yes", and never cleans up automatically;
+  * linbox recovery: finds what is wrong (read-only), and repairs interrupted
+    package installs, the initramfs and GRUB menu, or the Linbox repository
+    settings. It shows what it will do and asks first;
   * linbox migrate: runs the numbered configuration migrations that Linbox
     packages ship, once each: system ones at boot and after linbox update,
     per-user ones when the user logs in.
  .
- version, doctor and update --check accept --json. Commands that are planned
- but not implemented yet exit with status 3 and say so. linbox doctor changes
- nothing; with --offline it makes no network requests.
+ version, doctor, recovery and update --check accept --json. Commands that
+ are planned but not implemented yet exit with status 3 and say so. linbox
+ doctor changes nothing; with --offline it makes no network requests.
 
