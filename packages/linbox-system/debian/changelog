@@ -1,3 +1,13 @@
+linbox-system (0.4.0) trixie-testing; urgency=medium
+
+  * linbox doctor: new checks for package dependencies and what the computer
+    needs to start (until now only in linbox recovery), a pending restart,
+    automatic security updates, the clock, the drives' own health reports
+    (SMART, from udisks2) and battery wear.
+  * In the live session, the startup check is skipped instead of failing.
+
+ -- Linbox OS Developers <os@linbox.in>  Wed, 16 Dec 2026 00:00:00 +0000
+
 linbox-system (0.3.0) trixie-testing; urgency=medium
 
   * linbox recovery: a read-only report of what is wrong and how to repair it

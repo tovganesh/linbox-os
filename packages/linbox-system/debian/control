@@ -14,9 +14,9 @@ Description: Linbox OS system tool
  The linbox command for Linbox OS:
   * linbox version: the Linbox OS release, update channel, image build and
     installed Linbox packages;
-  * linbox doctor: read-only health checks of the Linbox repository, the
-    package database, disk space, memory, failed services, network access to
-    the repository, and Secure Boot;
+  * linbox doctor: read-only health checks of the Linbox repository,
+    packages, security updates, startup and Secure Boot, services, disk
+    space and health, memory, battery, clock and network;
   * linbox update: apt update and full-upgrade with checks before (repository,
     broken packages, disk space, battery) and after (package database,
     migrations). It shows the plan first, never removes a package without

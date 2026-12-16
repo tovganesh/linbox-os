@@ -93,7 +93,7 @@ def cmd_recovery(env, args, p):
         if args.json or args.offline:
             p.error("recovery fix takes no --json or --offline")
         return recovery.fix(env, args.what, yes=args.yes, out=lambda s: print(s, flush=True))
-    results = recovery.run_all(env, offline=args.offline)
+    results = doctor.run_all(env, offline=args.offline)
     print(json.dumps(recovery.report(results), indent=2) if args.json else recovery.render(results))
     return EXIT_FAILED if any(r.status == "fail" for r in results) else 0
 
