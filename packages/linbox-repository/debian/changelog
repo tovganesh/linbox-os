@@ -1,3 +1,10 @@
+linbox-repository (0.1.1) trixie-testing; urgency=medium
+
+  * Ship a second copy of linbox.sources in /usr/share/linbox-repository, for
+    linbox recovery to repair the one APT uses.
+
+ -- Linbox OS Developers <os@linbox.in>  Fri, 11 Dec 2026 00:00:00 +0000
+
 linbox-repository (0.1.0) trixie-testing; urgency=medium
 
   * Initial release (Milestone M2).

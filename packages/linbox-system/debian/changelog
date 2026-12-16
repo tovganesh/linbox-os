@@ -1,3 +1,15 @@
+linbox-system (0.3.0) trixie-testing; urgency=medium
+
+  * linbox recovery: a read-only report of what is wrong and how to repair it
+    (doctor's checks, package dependencies, and kernel, initramfs and GRUB
+    menu), and three repairs that show what they will do and ask first:
+    linbox recovery fix packages, fix boot and fix repository.
+  * linbox doctor: report a changed archive keyring, and suggest
+    linbox recovery fix repository. The apt command it suggested before
+    does not restore a deleted linbox.sources.
+
+ -- Linbox OS Developers <os@linbox.in>  Fri, 11 Dec 2026 00:00:00 +0000
+
 linbox-system (0.2.0) trixie-testing; urgency=medium
 
   * linbox update: apt update and full-upgrade with pre-flight checks

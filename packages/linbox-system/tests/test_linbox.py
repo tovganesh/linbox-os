@@ -190,7 +190,7 @@ class TestDoctor(Base):
         self.env.path("/usr/share/keyrings/linbox-archive-keyring.asc").unlink()
         r = doctor.check_repo(self.env)
         self.assertEqual(r.status, "fail")
-        self.assertIn("linbox-keyring", r.hint)
+        self.assertIn("linbox recovery fix repository", r.hint)
 
     def test_index_never_downloaded_and_stale(self):
         p = "/var/lib/apt/lists/apt.linbox.in_dists_trixie-testing_InRelease"

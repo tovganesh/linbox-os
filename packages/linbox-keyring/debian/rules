@@ -12,3 +12,5 @@ override_dh_auto_install:
 	install -d $(dir $(KEYRING))
 	cat keys/*.asc > $(KEYRING)
 	chmod 0644 $(KEYRING)
+	# A second copy, for linbox recovery to restore the first from.
+	install -D -m 0644 $(KEYRING) debian/linbox-keyring/usr/share/linbox-keyring/$(notdir $(KEYRING))

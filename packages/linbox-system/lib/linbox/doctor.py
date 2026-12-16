@@ -52,7 +52,7 @@ def check_repo(env):
     title = "Linbox repository"
     if not env.exists(sysinfo.LINBOX_SOURCES):
         return Result("repository", title, "fail", "not configured: %s is missing" % sysinfo.LINBOX_SOURCES,
-                      hint="Reinstall it: sudo apt install --reinstall linbox-repository")
+                      hint="sudo linbox recovery fix repository")
     st = sysinfo.linbox_source(env)
     if not st:
         return Result("repository", title, "warn", "disabled or not pointing at %s" % sysinfo.LINBOX_HOST,
@@ -63,10 +63,14 @@ def check_repo(env):
     key = st.get("signed-by", "")
     if not key or "\n" in key:
         return Result("repository", title, "fail", "no Signed-By keyring path in %s" % sysinfo.LINBOX_SOURCES,
-                      data=data, hint="sudo apt install --reinstall linbox-repository")
+                      data=data, hint="sudo linbox recovery fix repository")
     if not env.exists(key) or not (env.read_text(key) or "").strip():
         return Result("repository", title, "fail", "archive keyring %s is missing or empty" % key,
-                      data=data, hint="sudo apt install --reinstall linbox-keyring")
+                      data=data, hint="sudo linbox recovery fix repository")
+    pristine = env.read_bytes(sysinfo.KEYRING_COPY)
+    if key == sysinfo.KEYRING and pristine and env.read_bytes(key) != pristine:
+        return Result("repository", title, "fail", "archive keyring %s was changed" % key,
+                      data=data, hint="sudo linbox recovery fix repository")
     if chan == "unknown":
         return Result("repository", title, "warn", "unknown suite %r" % suite, data=data,
                       hint="Valid suites: trixie (stable), trixie-testing (testing)")

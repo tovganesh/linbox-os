@@ -8,13 +8,12 @@ import argparse
 import json
 import sys
 
-from . import __version__, doctor, migrate, update, version
+from . import __version__, doctor, migrate, recovery, update, version
 from .env import Env
 
 # Commands from the architecture (docs/architecture.md section 5) that do not exist yet.
 # They fail loudly instead of pretending to work.
 PLANNED = {
-    "recovery": "M3",
     "support": "M3",
     "hardware": "M4",
 }
@@ -40,6 +39,12 @@ def parser():
     m.add_argument("--system", action="store_true", help="system migrations (as root) instead of your own")
     m.add_argument("--list", action="store_true", help="only show the migrations and their state")
     m.add_argument("--json", action="store_true", help="machine-readable output (with --list)")
+    r = sub.add_parser("recovery", help="find problems (read-only) and repair them (recovery fix)")
+    r.add_argument("--json", action="store_true", help="machine-readable output")
+    r.add_argument("--offline", action="store_true", help="skip the network check")
+    f = r.add_subparsers(dest="action", metavar="fix").add_parser("fix", help="repair one thing (as root; asks first)")
+    f.add_argument("what", choices=recovery.FIXES)
+    f.add_argument("--yes", action="store_true", help="do not ask; never approves removing packages")
     for name, milestone in PLANNED.items():
         sub.add_parser(name, help="not implemented yet (planned for milestone %s)" % milestone)
     return p
@@ -83,6 +88,16 @@ def cmd_migrate(env, args, p):
     return EXIT_FAILED if failed else 0
 
 
+def cmd_recovery(env, args, p):
+    if args.action == "fix":
+        if args.json or args.offline:
+            p.error("recovery fix takes no --json or --offline")
+        return recovery.fix(env, args.what, yes=args.yes, out=lambda s: print(s, flush=True))
+    results = recovery.run_all(env, offline=args.offline)
+    print(json.dumps(recovery.report(results), indent=2) if args.json else recovery.render(results))
+    return EXIT_FAILED if any(r.status == "fail" for r in results) else 0
+
+
 def main(argv=None):
     p = parser()
     args = p.parse_args(argv)
@@ -102,6 +117,8 @@ def main(argv=None):
         return cmd_update(env, args, p)
     if args.command == "migrate":
         return cmd_migrate(env, args, p)
+    if args.command == "recovery":
+        return cmd_recovery(env, args, p)
     results = doctor.run_all(env, offline=args.offline)
     if args.json:
         print(json.dumps({"linbox_doctor": 1, "summary": doctor.summary(results),

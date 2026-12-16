@@ -83,10 +83,10 @@ def parse_plan(text):
     return plan
 
 
-def simulate(env):
-    """(plan, None) or (None, apt's error output)."""
+def simulate(env, action=("full-upgrade",)):
+    """What apt would do: (plan, None) or (None, apt's error output)."""
     rc, out = env.run(["apt-get", "-s", "-q", "-o", "APT::Get::Show-User-Simulation-Note=0",
-                       "full-upgrade"], timeout=300)
+                       *action], timeout=300)
     if rc != 0:
         return None, out
     return parse_plan(out), None
