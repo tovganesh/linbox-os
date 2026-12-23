@@ -6,6 +6,7 @@ name and fetching one public file over HTTPS are read-only. Only `linbox update`
 terminal attached, asking the user, and writing files.
 """
 import os
+import pwd
 import socket
 import subprocess
 import sys
@@ -97,6 +98,30 @@ class Env:
                                   cwd=cwd).returncode
         except (OSError, subprocess.TimeoutExpired):
             return None
+
+    def user(self):
+        """The person running the command (under sudo, the one who ran sudo):
+        {"name", "uid", "gid", "home", "gecos"}, or None if unknown."""
+        try:
+            sudo = os.environ.get("SUDO_USER") if os.geteuid() == 0 else None
+            pw = pwd.getpwnam(sudo) if sudo else pwd.getpwuid(os.getuid())
+        except KeyError:
+            return None
+        return {"name": pw.pw_name, "uid": pw.pw_uid, "gid": pw.pw_gid, "home": pw.pw_dir,
+                "gecos": pw.pw_gecos}
+
+    def nodename(self):
+        return os.uname().nodename
+
+    def create_new(self, p, content, owner=None):
+        """Create a file readable only by owner (a user() dict); raise FileExistsError if it exists."""
+        fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        try:
+            os.write(fd, content)
+            if owner and os.geteuid() == 0 and owner["uid"] != 0:
+                os.fchown(fd, owner["uid"], owner["gid"])
+        finally:
+            os.close(fd)
 
     def is_root(self):
         return os.geteuid() == 0

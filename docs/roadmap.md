@@ -82,7 +82,8 @@ IDs (D1…) and risk IDs (R1…) refer to [architecture.md](architecture.md).
   and the Linbox repository ([recovery.md](recovery.md)). A fuller
   `linbox doctor`: dependencies, security updates, pending restart, startup,
   clock, disk health and battery wear.
-- `linbox support`: a local, redacted report to attach to a bug.
+- `linbox support`: a local, redacted report to attach to a bug. Done:
+  personal details are replaced, and nothing is sent.
 - **Exit:** each profile installs and uninstalls cleanly in a fresh VM, and a
   failure-injection test shows errors and lets the user retry. Met: the
   `install-test` CI job runs `tests/vm/profiles-test.py` on the system it has
@@ -90,7 +91,7 @@ IDs (D1…) and risk IDs (R1…) refer to [architecture.md](architecture.md).
   with the command, then Developer Setup is driven in Plasma through a blocked
   download, Retry and uninstall. The first runs found uninstall leftovers
   (dependencies, apt marks, empty folders), fixed in linbox-developer 0.2.1.
-  Still to do in M3: `linbox support` and the hand tests above.
+  Still to do in M3: the hand tests above.
 
 ## M4 — Hardware validation (Phase 4)
 
