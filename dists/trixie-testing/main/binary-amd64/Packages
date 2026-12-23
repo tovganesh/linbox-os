@@ -66,20 +66,20 @@ Description: Linbox OS artwork and console branding
  anything else.
 
 Package: linbox-desktop
-Version: 0.4.0
+Version: 0.5.0
 Architecture: all
 Maintainer: Linbox OS Developers <os@linbox.in>
 Installed-Size: 8
-Depends: xserver-xephyr, linbox-base, linbox-branding, linbox-desktop-settings, linbox-system, kde-plasma-desktop, plasma-workspace, kwin-wayland, xwayland, dolphin, sddm
+Depends: xserver-xephyr, linbox-base, linbox-branding, linbox-desktop-settings, linbox-system, linbox-hardware, kde-plasma-desktop, plasma-workspace, kwin-wayland, xwayland, dolphin, sddm
 Recommends: konsole, firefox-esr, linbox-developer-setup
 Homepage: https://github.com/tovganesh/linbox-os
 Priority: optional
 Section: metapackages
-Filename: pool/main/l/linbox-desktop/linbox-desktop_0.4.0_all.deb
-Size: 2216
-SHA256: 1256d78c3a56bd2ef90661f13c62bbdc8a9981fc414a6482a2a10c9a6ce3fba1
-SHA1: 5f8e9c9c6caddec30f617cf540f7e05df7b79030
-MD5sum: ffa9ba9a2b6236c7654ff574a8875cfb
+Filename: pool/main/l/linbox-desktop/linbox-desktop_0.5.0_all.deb
+Size: 2260
+SHA256: 27b82363cc0e6297a5497fc3c47ddea0a5caee85a24ad6bac3da17bea34de0ef
+SHA1: 4da21c364d982de8bdea7ce7d3d2caf669a90710
+MD5sum: 3b5a933665958d0a665afdff232b77f7
 Description: Linbox OS default edition: KDE Plasma 6 on Wayland
  Installing this package gives a Debian 13 system the Linbox OS default
  desktop: the Linbox base system and a curated KDE Plasma 6 session that
@@ -182,6 +182,27 @@ Description: Linbox OS Developer Setup app
  in their own dialog, and steps that need root ask for the administrator
  password through the desktop's polkit agent.
 
+Package: linbox-hardware
+Version: 0.1.0
+Architecture: all
+Maintainer: Linbox OS Developers <os@linbox.in>
+Installed-Size: 14
+Homepage: https://github.com/tovganesh/linbox-os
+Priority: optional
+Section: admin
+Filename: pool/main/l/linbox-hardware/linbox-hardware_0.1.0_all.deb
+Size: 2308
+SHA256: 2518b4915ade5dcab05853be70bcd6a2e23f370fbb933b804611a7a29c3e8e9c
+SHA1: 80a4d7f7ccd396620c1526b5fab43ecc0b5fc441
+MD5sum: 5bb48eb22d1046d4c22ffed4c048cd2b
+Description: Linbox OS hardware compatibility database
+ A snapshot of the Linbox hardware compatibility database: one record per
+ laptop model, keyed on its DMI identifiers, with the tested status of each
+ component, workarounds and known limitations. "linbox hardware" (in
+ linbox-system) reads it, so it works offline.
+ .
+ Status values other than "untested" are backed by a dated test report.
+
 Package: linbox-installer-config
 Version: 0.2.0
 Architecture: all
@@ -269,19 +290,20 @@ Description: Linbox OS build-spike marker (M1 only)
  It will be removed once the real linbox-* packages exist (M2).
 
 Package: linbox-system
-Version: 0.5.0
+Version: 0.6.0
 Architecture: all
 Maintainer: Linbox OS Developers <os@linbox.in>
-Installed-Size: 118
+Installed-Size: 133
 Depends: python3 (>= 3.11), ca-certificates, apt (>= 3.0), init-system-helpers (>= 1.52)
+Recommends: linbox-hardware, pciutils
 Homepage: https://github.com/tovganesh/linbox-os
 Priority: optional
 Section: admin
-Filename: pool/main/l/linbox-system/linbox-system_0.5.0_all.deb
-Size: 30848
-SHA256: e727b3790492d5664163df7bfc8f31d3af611bc39dc8ce8d7bf436f64988279f
-SHA1: dcde69a19c0805675ab1521d1401f0b53ccfe2f6
-MD5sum: 182545921106e3fa0f8688f986cbcb4f
+Filename: pool/main/l/linbox-system/linbox-system_0.6.0_all.deb
+Size: 34844
+SHA256: 5d5a88940f00ce5f999cb7716d22a58fad92a9cdc3822a490f73d91f2a676810
+SHA1: 910a34d338300c940f41fce8aa997d33c2ca4021
+MD5sum: ce506f490ed6b6a6fab9f01c29eb4198
 Description: Linbox OS system tool
  The linbox command for Linbox OS:
   * linbox version: the Linbox OS release, update channel, image build and
@@ -296,6 +318,8 @@ Description: Linbox OS system tool
   * linbox recovery: finds what is wrong (read-only), and repairs interrupted
     package installs, the initramfs and GRUB menu, or the Linbox repository
     settings. It shows what it will do and asks first;
+  * linbox hardware: the computer's devices and drivers, and the tested
+    status of its components from the Linbox hardware database;
   * linbox support: saves a report to attach to a bug, with personal details
     replaced. Nothing is sent;
   * linbox migrate: runs the numbered configuration migrations that Linbox
@@ -303,6 +327,6 @@ Description: Linbox OS system tool
     per-user ones when the user logs in.
  .
  version, doctor, recovery and update --check accept --json. Commands that
- are planned but not implemented yet exit with status 3 and say so. linbox
+ are planned but not implemented yet would exit with status 3 and say so. linbox
  doctor changes nothing; with --offline it makes no network requests.
 
