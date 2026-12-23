@@ -1,4 +1,4 @@
-.TH LINBOX 1 "December 2026" "linbox-system 0.4.0" "Linbox OS"
+.TH LINBOX 1 "December 2026" "linbox-system 0.5.0" "Linbox OS"
 .SH NAME
 linbox \- Linbox OS system tool
 .SH SYNOPSIS
@@ -23,6 +23,10 @@ linbox \- Linbox OS system tool
 .BR packages | boot | repository
 .RB [ \-\-yes ]
 .br
+.B linbox support
+.RB [ \-\-output
+.IR FILE ]
+.br
 .B linbox migrate
 .RB [ \-\-system ]
 .RB [ \-\-list " [" \-\-json ]]
@@ -40,6 +44,8 @@ reports on a Linbox OS system and keeps it up to date.
 and
 .B update \-\-check
 need no root privileges and change nothing.
+.B support
+only writes its report.
 .SH COMMANDS
 .TP
 .B version
@@ -170,6 +176,36 @@ What to do when the desktop or the computer does not start:
 .UR https://github.com/tovganesh/linbox-os/blob/main/docs/recovery.md
 .UE
 .TP
+.B support
+Save a report to attach to a bug report, as
+.IR ~/linbox\-support\-DATE\-TIME.txt ,
+readable only by you. It holds the version, doctor's checks (without the network
+check), the computer's model and BIOS version, the PCI and USB device IDs, the
+disks, the package sources, held and broken packages, the end of the update and
+automatic security update logs, failed services with their last log lines, and
+the error messages logged in this boot and the previous one.
+Without root it includes only the log messages your user may read; with
+.B sudo
+it includes the system's log too, and still saves the report in your home
+folder.
+.IP
+Before saving, it replaces user names and real names (as
+.BR [user] " and " [name] ),
+the host name
+.RB ( [host] ),
+saved Wi-Fi network names
+.RB ( [network] ),
+IP and MAC addresses, email addresses, user names and passwords in URLs, UUIDs,
+serial numbers and the machine ID. A user name that is also a common word or a
+system folder, such as
+.BR test " or " dev ,
+is replaced only in its home folder path. It cannot recognize every personal
+detail, such as names in file names: read the report before you share it.
+.B support
+makes no network requests and sends nothing. It never replaces a file:
+.B \-\-output
+refuses an existing one.
+.TP
 .B migrate
 Run the configuration migrations that have not run yet: your own, or with
 .B \-\-system
@@ -230,14 +266,14 @@ an update would not be blocked.
 .TP
 .B 1
 doctor or recovery found at least one failed check, or an update, repair or
-migration failed.
+migration failed, or the support report could not be saved.
 .TP
 .B 2
 Usage error.
 .TP
 .B 3
 The command is planned but not implemented yet
-.RB ( support ", " hardware ).
+.RB ( hardware ).
 .TP
 .B 4
 Stopped before changing anything: root privileges are needed, a pre-flight

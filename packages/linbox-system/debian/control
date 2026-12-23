@@ -24,6 +24,8 @@ Description: Linbox OS system tool
   * linbox recovery: finds what is wrong (read-only), and repairs interrupted
     package installs, the initramfs and GRUB menu, or the Linbox repository
     settings. It shows what it will do and asks first;
+  * linbox support: saves a report to attach to a bug, with personal details
+    replaced. Nothing is sent;
   * linbox migrate: runs the numbered configuration migrations that Linbox
     packages ship, once each: system ones at boot and after linbox update,
     per-user ones when the user logs in.

@@ -18,6 +18,8 @@
 #   4. `linbox version` and `linbox doctor` report this system accurately
 #   4a. `linbox recovery` repairs a damaged Linbox source and keyring, keeping what it
 #      replaces, and an interrupted install; it asks first
+#   4c. `linbox support` saves a report readable only by the user, with no user name, host
+#      name or machine ID in it, and never replaces a file
 #   4b. `linbox update` needs root, stops on a failed pre-flight check, and upgrades
 #      everything; migrations run once each (after a first-run baseline), system ones
 #      as root and user ones as the user, with backups
@@ -291,6 +293,31 @@ set -e
 [ "$(dpkg-query -W -f '${db:Status-Status}' hello)" = installed ] || fail "fix packages did not configure hello"
 apt-get purge -y -q hello >/dev/null
 pass "linbox recovery finds and repairs a damaged repository and an interrupted install"
+
+echo "==> 4c. linbox support"
+cp /etc/hostname "$T/hostname" 2>/dev/null || :
+echo "lbx-support-host" > /etc/hostname
+id lbxsupport >/dev/null 2>&1 || useradd -m -c "Report Person" lbxsupport
+su lbxsupport -c 'cd && linbox support' > "$T/support.log" 2>&1 || { cat "$T/support.log" >&2; fail "linbox support failed"; }
+report=$(find /home/lbxsupport -maxdepth 1 -name 'linbox-support-*.txt')
+if [ -z "$report" ] || [ "$(echo "$report" | wc -l)" -ne 1 ]; then fail "not one report in the home folder: $report"; fi
+[ "$(stat -c '%U %a' "$report")" = "lbxsupport 600" ] || fail "report owner or mode: $(stat -c '%U %a' "$report")"
+for secret in lbxsupport lbx-support-host "Report Person" "$(cat /etc/machine-id 2>/dev/null)"; do
+	[ -n "$secret" ] || continue
+	if grep -q -F -- "$secret" "$report"; then fail "the report contains $secret"; fi
+done
+for section in 'linbox doctor (offline)' 'Errors in the log, this boot'; do
+	grep -q -F "== $section" "$report" || fail "report section missing: $section"
+done
+grep -q "^Saved the report: $report" "$T/support.log" || fail "the report's path was not shown"
+set +e
+su lbxsupport -c "linbox support --output '$report'" > /dev/null 2>&1
+rc=$?
+set -e
+[ "$rc" -eq 1 ] || fail "support --output replaced a file (rc=$rc)"
+userdel -r lbxsupport 2>/dev/null || :
+if [ -f "$T/hostname" ]; then cp "$T/hostname" /etc/hostname; else rm -f /etc/hostname; fi
+pass "linbox support saves a private report without the user, host or machine ID, and replaces no file"
 
 echo "==> 4b. linbox update and linbox migrate"
 [ -L /etc/systemd/system/multi-user.target.wants/linbox-migrate.service ] || fail "linbox-migrate.service not enabled"

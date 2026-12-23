@@ -48,6 +48,7 @@ or filtered. Users get Debian security updates directly from Debian. Linbox suit
 
 ## Failure reporting
 
-`linbox support` (Phase 3) collects a **local** redacted bundle the user can
-review and attach. Nothing is sent automatically (see
+`linbox support` saves a **local** report in the user's home folder, with
+user and host names, network names, addresses and serial numbers replaced, for
+the user to review and attach. `sudo linbox support` adds the system's log. Nothing is sent automatically (see
 [security.md](security.md)).

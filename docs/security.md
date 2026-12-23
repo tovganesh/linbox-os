@@ -20,7 +20,9 @@ Please don't open public issues for security problems.
   and kernel. We don't disable Secure Boot, and we avoid DKMS modules that
   need MOK enrollment.
 - **No telemetry without explicit opt-in.** Diagnostics bundles are created
-  locally and shared only by the user.
+  locally and shared only by the user: `linbox support` makes no network
+  requests, replaces personal details and saves its report readable only by
+  the user.
 - **No secrets in git.** Signing keys live offline or in CI secret storage.
   Only public keys are committed.
 - **Never overwrite user data.** Package upgrades don't touch `$HOME`.

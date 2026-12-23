@@ -268,6 +268,15 @@ def main():
         results["info"]["clock synchronized"] = o  # needs NTP through the runner's network
         rc, o = ser.run("systemctl --failed --no-legend --plain")
         check("installed: no failed units", o == "", o)
+        # linbox support, with sudo (the system's log too): the report is the user's own and
+        # holds no host name, full name or machine ID. The user name "test" is a common word,
+        # so only /home/test is replaced.
+        rc, o = ser.run("cd ~ && sudo linbox support && f=$(ls ~/linbox-support-*.txt) && stat -c '%U %a' $f && "
+                        f"grep -c -F -e '{HOST}' -e '{FULL_NAME}' -e /home/{USER} -e \"$(cat /etc/machine-id)\" $f; "
+                        "grep -c -e '^== Errors in the log, this boot$' -e '^== linbox doctor' $f", timeout=180)
+        check("installed: sudo linbox support saves a private report without personal details",
+              lines(o)[-3:] == [f"{USER} 600", "0", "2"], o.replace("\n", " | ")[-400:])
+        ser.run("rm -f ~/linbox-support-*.txt")
         rc, o = ser.run("cmp /etc/motd /usr/share/linbox-branding/motd && echo motd-linbox; test -x /usr/sbin/hwclock && echo hwclock")
         check("installed: Linbox login message, hwclock present", lines(o) == ["motd-linbox", "hwclock"],
               o.replace("\n", " | "))
