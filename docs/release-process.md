@@ -50,5 +50,6 @@ or filtered. Users get Debian security updates directly from Debian. Linbox suit
 
 `linbox support` saves a **local** report in the user's home folder, with
 user and host names, network names, addresses and serial numbers replaced, for
-the user to review and attach. `sudo linbox support` adds the system's log. Nothing is sent automatically (see
+the user to review and attach. `sudo linbox support` adds the system's log.
+`linbox hardware --report` does the same for hardware problems. Nothing is sent automatically (see
 [security.md](security.md)).

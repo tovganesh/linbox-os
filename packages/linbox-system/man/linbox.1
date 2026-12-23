@@ -1,4 +1,4 @@
-.TH LINBOX 1 "December 2026" "linbox-system 0.5.0" "Linbox OS"
+.TH LINBOX 1 "December 2026" "linbox-system 0.6.0" "Linbox OS"
 .SH NAME
 linbox \- Linbox OS system tool
 .SH SYNOPSIS
@@ -23,6 +23,10 @@ linbox \- Linbox OS system tool
 .BR packages | boot | repository
 .RB [ \-\-yes ]
 .br
+.B linbox hardware
+.RB [ \-\-json " | " \-\-report " [" \-\-output
+.IR FILE ]]
+.br
 .B linbox support
 .RB [ \-\-output
 .IR FILE ]
@@ -38,6 +42,7 @@ linbox \- Linbox OS system tool
 reports on a Linbox OS system and keeps it up to date.
 .BR version ,
 .BR doctor ,
+.BR hardware ,
 .B recovery
 (without
 .BR fix )
@@ -45,7 +50,9 @@ and
 .B update \-\-check
 need no root privileges and change nothing.
 .B support
-only writes its report.
+and
+.B hardware \-\-report
+only write their report.
 .SH COMMANDS
 .TP
 .B version
@@ -176,6 +183,34 @@ What to do when the desktop or the computer does not start:
 .UR https://github.com/tovganesh/linbox-os/blob/main/docs/recovery.md
 .UE
 .TP
+.B hardware
+Show the computer's model and BIOS version (from
+.IR /sys/class/dmi/id ,
+never its serial number or UUID), the CPU, the PCI devices (with names from
+.BR lspci (8))
+and USB devices with the driver each uses, the devices that have no driver,
+firmware files that failed to load in this boot, and each battery's health and
+charge cycles. Reading the firmware errors needs the system's log: run it with
+.B sudo
+if they show as not checked.
+.IP
+If the model is in the Linbox hardware database (installed by
+.BR linbox\-hardware ),
+it also shows the tested status of each component, workarounds and known
+limitations. A model matches when every DMI identifier in its record
+(vendor, product name and, where given, SKU and board name) equals this
+computer's.
+.IP
+.B \-\-report
+saves it as
+.IR ~/linbox\-hardware\-DATE\-TIME.txt ,
+with the same personal details replaced as
+.BR support ,
+and the
+.B dmi
+block for a new model file. Attach it to a bug, or to a pull request that adds
+the model to the database. Nothing is sent.
+.TP
 .B support
 Save a report to attach to a bug report, as
 .IR ~/linbox\-support\-DATE\-TIME.txt ,
@@ -243,7 +278,7 @@ current defaults.
 .SH OPTIONS
 .TP
 .B \-\-json
-Print machine-readable JSON instead of text (version, doctor, recovery,
+Print machine-readable JSON instead of text (version, doctor, hardware, recovery,
 .BR "update \-\-check" ,
 .BR "migrate \-\-list" ).
 .TP
@@ -266,14 +301,13 @@ an update would not be blocked.
 .TP
 .B 1
 doctor or recovery found at least one failed check, or an update, repair or
-migration failed, or the support report could not be saved.
+migration failed, or a report could not be saved.
 .TP
 .B 2
 Usage error.
 .TP
 .B 3
-The command is planned but not implemented yet
-.RB ( hardware ).
+The command is planned but not implemented yet (none are at present).
 .TP
 .B 4
 Stopped before changing anything: root privileges are needed, a pre-flight
@@ -287,6 +321,10 @@ The image the system was installed from.
 .TP
 .I /usr/lib/linbox/migrations/
 Migrations shipped by packages.
+.TP
+.I /usr/share/linbox\-hardware/db.json
+The hardware database, from
+.BR linbox\-hardware .
 .TP
 .I /var/lib/linbox/migrations/applied
 System migrations that have run.

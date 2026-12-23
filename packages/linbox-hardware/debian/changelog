@@ -1,0 +1,6 @@
+linbox-hardware (0.1.0) trixie-testing; urgency=medium
+
+  * Initial release (Milestone M4): the hardware database as JSON, for
+    linbox hardware.
+
+ -- Linbox OS Developers <os@linbox.in>  Wed, 23 Dec 2026 00:00:00 +0000

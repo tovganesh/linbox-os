@@ -277,6 +277,27 @@ def main():
         check("installed: sudo linbox support saves a private report without personal details",
               lines(o)[-3:] == [f"{USER} 600", "0", "2"], o.replace("\n", " | ")[-400:])
         ser.run("rm -f ~/linbox-support-*.txt")
+        # linbox hardware in QEMU: the machine is not in the database, its virtio devices have
+        # drivers, and the report (with sudo, so firmware errors are read) leaves out the host.
+        rc, o = ser.run("linbox hardware --json", timeout=120)
+        try:
+            hw = json.loads(o)
+        except ValueError:
+            hw = {}
+        pci = hw.get("computer", {}).get("pci", [])
+        results["info"]["hardware"] = {"dmi": hw.get("computer", {}).get("dmi"), "database": hw.get("database"),
+                                       "no driver": [d["id"] for d in pci if not d["driver"]]}
+        check("installed: linbox hardware reads the database, and the virtio devices have drivers",
+              hw.get("computer", {}).get("dmi", {}).get("sys_vendor") == "QEMU"
+              and (hw.get("database") or {}).get("state") == "ok" and hw["database"]["match"] is None
+              and any(d["id"].startswith("1af4:") and d["driver"] for d in pci), o[-400:])
+        rc, o = ser.run("cd ~ && sudo linbox hardware --report && f=$(ls ~/linbox-hardware-*.txt) && "
+                        f"stat -c '%U %a' $f && grep -c -F -e '{HOST}' -e \"$(cat /etc/machine-id)\" $f; "
+                        "grep -c -e '^  sys_vendor: \"QEMU\"$' -e '^Firmware that failed to load:$' $f; "
+                        "grep -c 'not checked' $f", timeout=180)
+        check("installed: sudo linbox hardware --report saves a private report, without the host name",
+              lines(o)[-4:] == [f"{USER} 600", "0", "2", "0"], o.replace("\n", " | ")[-400:])
+        ser.run("rm -f ~/linbox-hardware-*.txt")
         rc, o = ser.run("cmp /etc/motd /usr/share/linbox-branding/motd && echo motd-linbox; test -x /usr/sbin/hwclock && echo hwclock")
         check("installed: Linbox login message, hwclock present", lines(o) == ["motd-linbox", "hwclock"],
               o.replace("\n", " | "))

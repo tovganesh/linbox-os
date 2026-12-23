@@ -1,0 +1,13 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@
+
+# The YAML model files (copied in from hardware/compatibility by build-packages) become
+# one JSON file, so that linbox can read it with Python's standard library alone.
+# Invalid files stop the build.
+override_dh_auto_build:
+	python3 hardware-db export compatibility db.json
+
+override_dh_auto_clean:
+	rm -f db.json

@@ -97,6 +97,10 @@ IDs (D1…) and risk IDs (R1…) refer to [architecture.md](architecture.md).
 
 - Test the ZeroBook, write the first hardware report, `linbox hardware`,
   `linbox-hardware` quirks, and the kernel/backports policy in practice (D10).
+  Done: `linbox hardware` (devices, drivers, firmware errors, battery, the
+  model's tested status, and `--report`), and `linbox-hardware` with the
+  database as JSON and a schema validator in CI. Next: the ZeroBook's DMI
+  identifiers and tests, from `sudo linbox hardware --report` run on it.
 - Pick the first ThinkPad, Latitude and EliteBook generations and test them.
 - Factory provisioning decision (D11).
 - **Exit:** at least one model with every component in a non-`untested`

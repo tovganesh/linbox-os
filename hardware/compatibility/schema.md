@@ -46,5 +46,16 @@ Component IDs:
 - `fingerprint`, `card_reader`, `usb_c_dock`
 - `firmware_updates`, `secure_boot`, `tpm`
 
-A validator (`tools/`) checks files against this schema. It arrives with the
-first CI in Phase 2.
+`packages/linbox-hardware/hardware-db validate hardware/compatibility` checks
+every file against this schema, in CI (the ISO workflow's `lint` job) and when
+`linbox-hardware` is built, which turns the files into the JSON snapshot
+`linbox hardware` reads. Besides the types above it requires:
+
+- the path `models/<vendor>/<model-slug>.yaml`, in lower case
+- every component ID, and no others
+- `dmi.sys_vendor` and `dmi.product_name` set together (a model matches only
+  when both are known); no two files with the same DMI identifiers
+- `notes` for `partial`, `workaround` for `works-with-workaround`, and at
+  least one test for any status except `untested` and `not-present`
+
+Fill in `dmi` from the block at the end of `linbox hardware --report`.

@@ -8,14 +8,12 @@ import argparse
 import json
 import sys
 
-from . import __version__, doctor, migrate, recovery, support, update, version
+from . import __version__, doctor, hardware, migrate, recovery, support, update, version
 from .env import Env
 
 # Commands from the architecture (docs/architecture.md section 5) that do not exist yet.
 # They fail loudly instead of pretending to work.
-PLANNED = {
-    "hardware": "M4",
-}
+PLANNED = {}
 EXIT_FAILED, EXIT_USAGE, EXIT_NOT_IMPLEMENTED, EXIT_STOPPED = 1, 2, 3, 4
 EXIT_DOCTOR_FAIL = EXIT_FAILED
 
@@ -46,6 +44,11 @@ def parser():
     f.add_argument("--yes", action="store_true", help="do not ask; never approves removing packages")
     s = sub.add_parser("support", help="save a report to attach to a bug (personal details removed; sends nothing)")
     s.add_argument("--output", metavar="FILE", help="save it here instead (never replaces a file)")
+    h = sub.add_parser("hardware", help="this computer's devices and its tested status (read-only)")
+    h.add_argument("--json", action="store_true", help="machine-readable output")
+    h.add_argument("--report", action="store_true",
+                   help="save a report for a bug or the hardware database (personal details removed)")
+    h.add_argument("--output", metavar="FILE", help="with --report: save it here (never replaces a file)")
     for name, milestone in PLANNED.items():
         sub.add_parser(name, help="not implemented yet (planned for milestone %s)" % milestone)
     return p
@@ -120,6 +123,12 @@ def main(argv=None):
         return cmd_migrate(env, args, p)
     if args.command == "recovery":
         return cmd_recovery(env, args, p)
+    if args.command == "hardware":
+        if args.output and not args.report:
+            p.error("hardware --output needs --report")
+        if args.json and args.report:
+            p.error("hardware takes --json or --report, not both")
+        return hardware.run(env, json_out=args.json, save=args.report, output=args.output)
     if args.command == "support":
         return support.run(env, output=args.output)
     results = doctor.run_all(env, offline=args.offline)

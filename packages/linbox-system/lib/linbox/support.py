@@ -202,42 +202,53 @@ def collect(env):
     ]
 
 
-def render(env, sections, secrets):
+def header(env, title):
     stamp = time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(env.now()))
-    head = ["Linbox support report",
-            "Created %s by linbox %s%s." % (stamp, __version__, " as root" if env.is_root() else ""),
-            "Personal details were replaced with [user], [name], [host], [network], [ip], [mac],",
-            "[email], [uuid], [serial] and [machine-id]. Read the report before you share it:",
-            "nothing was sent anywhere."]
-    body = ["", "\n".join(head)]
+    return "\n".join([
+        title,
+        "Created %s by linbox %s%s." % (stamp, __version__, " as root" if env.is_root() else ""),
+        "Personal details were replaced with [user], [name], [host], [network], [ip], [mac],",
+        "[email], [uuid], [serial] and [machine-id]. Read the report before you share it:",
+        "nothing was sent anywhere."])
+
+
+def render(env, sections, secrets):
+    body = ["", header(env, "Linbox support report")]
     for title, text in sections:
         body += ["", "== %s" % title, text]
     return redact("\n".join(body).lstrip("\n") + "\n", secrets)
 
 
-def run(env, output=None, out=print):
-    """Write the report. Returns 0, or 1 if it could not be saved."""
+def save(env, text, prefix, output=None, out=print):
+    """Write text as ~/PREFIX-DATE-TIME.txt (or output), readable only by the user, never
+    replacing a file. Returns the path, or None (after saying why) if it was not saved."""
     user = env.user()
-    report = render(env, collect(env), known_secrets(env))
     stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(env.now()))
     if output:
         candidates = [output]
     else:
-        base = "%s/linbox-support-%s" % (user["home"] if user else ".", stamp)
+        base = "%s/%s-%s" % (user["home"] if user else ".", prefix, stamp)
         candidates = [base + ".txt"] + ["%s-%d.txt" % (base, i) for i in range(2, 100)]
     for path in candidates:
         try:
-            env.create_new(path, report.encode("utf-8"), user)
-            break
+            env.create_new(path, text.encode("utf-8"), user)
+            return path
         except FileExistsError:
             if output:
-                out("linbox support: %s already exists; choose another name" % path)
-                return 1
+                out("linbox: %s already exists; choose another name" % path)
+                return None
         except OSError as e:
-            out("linbox support: cannot write %s: %s" % (path, e.strerror or e))
-            return 1
-    else:
-        out("linbox support: too many reports with the same time in their name")
+            out("linbox: cannot write %s: %s" % (path, e.strerror or e))
+            return None
+    out("linbox: too many reports with the same time in their name")
+    return None
+
+
+def run(env, output=None, out=print):
+    """Write the report. Returns 0, or 1 if it could not be saved."""
+    report = render(env, collect(env), known_secrets(env))
+    path = save(env, report, "linbox-support", output, out)
+    if not path:
         return 1
     out("Saved the report: %s (%d lines)" % (path, report.count("\n")))
     out("Personal details were replaced. Read it before you attach it to a bug report:")
