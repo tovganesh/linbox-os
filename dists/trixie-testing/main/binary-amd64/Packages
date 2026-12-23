@@ -269,19 +269,19 @@ Description: Linbox OS build-spike marker (M1 only)
  It will be removed once the real linbox-* packages exist (M2).
 
 Package: linbox-system
-Version: 0.4.0
+Version: 0.5.0
 Architecture: all
 Maintainer: Linbox OS Developers <os@linbox.in>
-Installed-Size: 104
+Installed-Size: 118
 Depends: python3 (>= 3.11), ca-certificates, apt (>= 3.0), init-system-helpers (>= 1.52)
 Homepage: https://github.com/tovganesh/linbox-os
 Priority: optional
 Section: admin
-Filename: pool/main/l/linbox-system/linbox-system_0.4.0_all.deb
-Size: 26492
-SHA256: ffbcf0827c12d63e522c475a008b23f590827f60bde37ca12968c77e6d6e1ac0
-SHA1: 663f4104e6e4ea84d98b62cb3f9b1e97f168ecac
-MD5sum: bff1ac592df01fe1f5a80067c3f4f0a1
+Filename: pool/main/l/linbox-system/linbox-system_0.5.0_all.deb
+Size: 30848
+SHA256: e727b3790492d5664163df7bfc8f31d3af611bc39dc8ce8d7bf436f64988279f
+SHA1: dcde69a19c0805675ab1521d1401f0b53ccfe2f6
+MD5sum: 182545921106e3fa0f8688f986cbcb4f
 Description: Linbox OS system tool
  The linbox command for Linbox OS:
   * linbox version: the Linbox OS release, update channel, image build and
@@ -296,6 +296,8 @@ Description: Linbox OS system tool
   * linbox recovery: finds what is wrong (read-only), and repairs interrupted
     package installs, the initramfs and GRUB menu, or the Linbox repository
     settings. It shows what it will do and asks first;
+  * linbox support: saves a report to attach to a bug, with personal details
+    replaced. Nothing is sent;
   * linbox migrate: runs the numbered configuration migrations that Linbox
     packages ship, once each: system ones at boot and after linbox update,
     per-user ones when the user logs in.
