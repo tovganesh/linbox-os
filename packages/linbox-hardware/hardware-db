@@ -1,0 +1,183 @@
+#!/usr/bin/python3
+"""Check the hardware database against hardware/compatibility/schema.md, or export it as JSON.
+
+  hardware-db validate DIR            report every problem; exit 1 if there is one
+  hardware-db export DIR OUT.json     validate, then write the snapshot linbox hardware reads
+
+DIR is hardware/compatibility (the directory with models/<vendor>/<model>.yaml).
+"""
+import datetime
+import json
+import os
+import re
+import sys
+
+import yaml
+
+STATUSES = {"untested", "works", "works-with-workaround", "partial", "broken", "not-present"}
+ROLES = {"development", "commercial", "community"}
+DMI_KEYS = ("sys_vendor", "product_name", "product_sku", "board_name")
+COMPONENTS = (
+    "cpu", "gpu_integrated", "gpu_discrete",
+    "wifi", "bluetooth", "ethernet",
+    "webcam", "microphone", "speakers", "headphone_jack",
+    "display_internal", "brightness", "display_external_hdmi", "display_external_usbc",
+    "touchpad", "trackpoint", "keyboard_hotkeys", "keyboard_backlight",
+    "suspend_resume", "hibernate",
+    "battery", "charge_thresholds",
+    "fingerprint", "card_reader", "usb_c_dock",
+    "firmware_updates", "secure_boot", "tpm",
+)
+COMPONENT_KEYS = {"status", "device", "notes", "workaround", "tests"}
+TEST_KEYS = ("date", "build", "kernel", "tester", "report")
+TOP_KEYS = {"schema", "vendor", "model", "dmi", "role", "specs", "components", "known_limitations"}
+SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+
+
+def plain(value):
+    """YAML values as JSON ones: dates become YYYY-MM-DD strings."""
+    if isinstance(value, dict):
+        return {str(k): plain(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [plain(v) for v in value]
+    if isinstance(value, (datetime.date, datetime.datetime)):
+        return value.isoformat()[:10]
+    return value
+
+
+def is_text(v, nullable=True):
+    return (v is None and nullable) or (isinstance(v, str) and v.strip() != "")
+
+
+def check_model(rel, m):
+    """Problems in one model file, as strings."""
+    errs = []
+
+    def err(msg):
+        errs.append("%s: %s" % (rel, msg))
+
+    if not isinstance(m, dict):
+        return ["%s: not a mapping" % rel]
+    parts = rel.split("/")
+    if len(parts) != 3 or parts[0] != "models" or not SLUG.match(parts[1]) \
+            or not parts[2].endswith(".yaml") or not SLUG.match(parts[2][:-5]):
+        err("must be models/<vendor>/<model-slug>.yaml, in lower case")
+    for k in sorted(set(m) - TOP_KEYS):
+        err("unknown key %r" % k)
+    for k in sorted(TOP_KEYS - set(m)):
+        err("missing key %r" % k)
+    if m.get("schema") != 1:
+        err("schema must be 1")
+    for k in ("vendor", "model"):
+        if k in m and not is_text(m[k], nullable=False):
+            err("%s must be a non-empty string" % k)
+    if "role" in m and m["role"] not in ROLES:
+        err("role must be one of %s" % ", ".join(sorted(ROLES)))
+    dmi = m.get("dmi")
+    if not isinstance(dmi, dict) or set(dmi) != set(DMI_KEYS):
+        err("dmi must have exactly %s" % ", ".join(DMI_KEYS))
+    else:
+        for k in DMI_KEYS:
+            if not is_text(dmi[k]):
+                err("dmi.%s must be a string or null" % k)
+        if (dmi["sys_vendor"] is None) != (dmi["product_name"] is None):
+            err("dmi.sys_vendor and dmi.product_name are set together (both are needed to match)")
+    specs = m.get("specs")
+    if not isinstance(specs, dict) or not all(is_text(v) for v in specs.values()):
+        err("specs must map names to strings")
+    lims = m.get("known_limitations")
+    if not isinstance(lims, list) or not all(is_text(v, nullable=False) for v in lims):
+        err("known_limitations must be a list of strings")
+    comps = m.get("components")
+    if not isinstance(comps, dict):
+        err("components must be a mapping")
+        return errs
+    for k in sorted(set(comps) - set(COMPONENTS)):
+        err("unknown component %r" % k)
+    for k in COMPONENTS:
+        if k not in comps:
+            err("missing component %r" % k)
+            continue
+        c = comps[k]
+        where = "components.%s" % k
+        if not isinstance(c, dict) or set(c) != COMPONENT_KEYS:
+            err("%s must have exactly %s" % (where, ", ".join(sorted(COMPONENT_KEYS))))
+            continue
+        if c["status"] not in STATUSES:
+            err("%s.status %r is not one of %s" % (where, c["status"], ", ".join(sorted(STATUSES))))
+        for f in ("device", "notes", "workaround"):
+            if not is_text(c[f]):
+                err("%s.%s must be a string or null" % (where, f))
+        if c["status"] == "works-with-workaround" and not c["workaround"]:
+            err("%s: works-with-workaround needs a workaround" % where)
+        if c["status"] == "partial" and not c["notes"]:
+            err("%s: partial needs notes saying what is missing" % where)
+        tests = c["tests"]
+        if not isinstance(tests, list):
+            err("%s.tests must be a list" % where)
+            continue
+        if c["status"] not in ("untested", "not-present") and not tests:
+            err("%s: status %s needs at least one test" % (where, c["status"]))
+        for i, t in enumerate(tests):
+            if not isinstance(t, dict) or set(t) != set(TEST_KEYS):
+                err("%s.tests[%d] must have exactly %s" % (where, i, ", ".join(TEST_KEYS)))
+                continue
+            if not isinstance(t["date"], datetime.date):
+                err("%s.tests[%d].date must be a YYYY-MM-DD date" % (where, i))
+            for f in TEST_KEYS[1:]:
+                if not is_text(t[f], nullable=False):
+                    err("%s.tests[%d].%s must be a non-empty string" % (where, i, f))
+    return errs
+
+
+def load(directory):
+    """(models as JSON-ready dicts with their "file", problems)."""
+    models, errs, seen = [], [], {}
+    root = os.path.join(directory, "models")
+    if not os.path.isdir(root):
+        return [], ["%s: no models/ directory" % directory]
+    for dirpath, _, files in sorted(os.walk(root)):
+        for name in sorted(files):
+            path = os.path.join(dirpath, name)
+            rel = os.path.relpath(path, directory).replace(os.sep, "/")
+            if not name.endswith(".yaml"):
+                errs.append("%s: not a .yaml file" % rel)
+                continue
+            try:
+                with open(path, encoding="utf-8") as f:
+                    data = yaml.safe_load(f)
+            except (OSError, yaml.YAMLError) as e:
+                errs.append("%s: %s" % (rel, e))
+                continue
+            problems = check_model(rel, data)
+            errs += problems
+            if problems:
+                continue
+            key = tuple((data["dmi"][k] or "").lower() for k in DMI_KEYS)
+            if data["dmi"]["product_name"] and key in seen:
+                errs.append("%s: the same DMI identifiers as %s" % (rel, seen[key]))
+            seen[key] = rel
+            models.append(dict(plain(data), file=rel))
+    return models, errs
+
+
+def main(argv):
+    if len(argv) < 2 or argv[0] not in ("validate", "export") or (argv[0] == "export") != (len(argv) == 3):
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    models, errs = load(argv[1])
+    for e in errs:
+        print("E: " + e, file=sys.stderr)
+    if errs:
+        return 1
+    if argv[0] == "export":
+        with open(argv[2], "w", encoding="utf-8") as f:
+            json.dump({"linbox_hardware_db": 1, "models": models}, f, indent=1, sort_keys=True,
+                      ensure_ascii=False)
+            f.write("\n")
+    print("%d model file(s) valid" % len(models))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,7 +1,8 @@
 # Hardware compatibility strategy
 
-**Status:** Approved (Phase 1). The database format is defined here; testing
-starts in Phase 4.
+**Status:** Approved (Phase 1). The database format is defined here.
+`linbox hardware` and the `linbox-hardware` package exist (M4); testing models
+starts with the ZeroBook.
 
 ## Principles
 
@@ -92,20 +93,37 @@ on each specific model. Test procedure (Phase 4):
 4. Record the exact packages involved. Any non-archive packages require an
    architecture decision before we ship them.
 
-## How `linbox hardware` uses it (Phase 4)
+## How `linbox hardware` uses it
 
 `linbox hardware`:
 
-1. collects DMI, `lspci`/`lsusb` IDs, loaded drivers, firmware load errors and
-   battery data (read-only, no root needed except where noted)
-2. matches the result against the snapshot DB
-3. prints known limitations and workarounds for this exact model
-4. with `--report`, writes a redacted file the user can attach to a support
-   ticket or a DB pull request. It never uploads anything automatically.
+1. collects DMI identifiers (never the serial number or UUID), PCI and USB IDs
+   with the driver each uses, devices without a driver, firmware load errors
+   and battery data. It is read-only and needs no root, except to read the
+   firmware errors in the kernel log.
+2. matches the DMI identifiers against the snapshot in `linbox-hardware`
+   (`/usr/share/linbox-hardware/db.json`, built from these YAML files). A
+   record matches when every identifier it gives equals the computer's,
+   ignoring case; the most specific record wins.
+3. prints each component's tested status, workarounds and known limitations
+   for that model, or says the model is not in the database yet. The device
+   list is shown either way.
+4. with `--report`, writes a file with personal details replaced (as
+   `linbox support` does), ending with the `dmi:` block for a new model file.
+   The user can attach it to a support ticket or a DB pull request. It never
+   uploads anything.
+
+### Adding a model
+
+1. Run `sudo linbox hardware --report` on the model, with a current Linbox build.
+2. Copy an existing model file to `models/<vendor>/<model-slug>.yaml` and paste
+   the report's `dmi:` block.
+3. Test each component, and record every status other than `untested` with its
+   test entry. `hardware-db validate` (run in CI) checks the file.
 
 ## First models
 
 | Model | Role | Status |
 |---|---|---|
-| Infinix ZeroBook (i9-13900H, Iris Xe, 32 GB, NVMe, Intel Wi-Fi) | Development and validation machine | All `untested`: [models/infinix/zerobook-i9-13900h.yaml](../hardware/compatibility/models/infinix/zerobook-i9-13900h.yaml) |
+| Infinix ZeroBook (i9-13900H, Iris Xe, 32 GB, NVMe, Intel Wi-Fi) | Development and validation machine | All `untested`, and no DMI identifiers yet, so `linbox hardware` cannot match it: [models/infinix/zerobook-i9-13900h.yaml](../hardware/compatibility/models/infinix/zerobook-i9-13900h.yaml) |
 | Lenovo ThinkPad T-series, Dell Latitude, HP EliteBook | Commercial targets | Pick specific generations once stock is known (Phase 4) |

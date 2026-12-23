@@ -21,6 +21,15 @@ for name in "$@"; do
 	[ -d "$src/debian" ] || { echo "E: $src is not a Debian package" >&2; exit 1; }
 	echo "==> Building $name"
 	cp -R "$src" "$SCRATCH/$name"
+	# Data kept elsewhere in the repository (e.g. the hardware database), listed as
+	# "REPO-PATH DESTINATION" lines in debian/linbox-extra-sources.
+	if [ -f "$src/debian/linbox-extra-sources" ]; then
+		while read -r from to; do
+			case $from in ''|'#'*) continue ;; esac
+			[ -e "$ROOT/$from" ] || { echo "E: $name: $from is missing" >&2; exit 1; }
+			cp -R "$ROOT/$from" "$SCRATCH/$name/$to"
+		done < "$src/debian/linbox-extra-sources"
+	fi
 	# File modes from a Windows bind mount (Docker Desktop) are all 0755: reset them.
 	find "$SCRATCH/$name" -type d -exec chmod 0755 {} +
 	find "$SCRATCH/$name" -type f -exec chmod 0644 {} +

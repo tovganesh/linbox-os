@@ -18,6 +18,8 @@
 #   4. `linbox version` and `linbox doctor` report this system accurately
 #   4a. `linbox recovery` repairs a damaged Linbox source and keyring, keeping what it
 #      replaces, and an interrupted install; it asks first
+#      `linbox hardware` reads the hardware database and every PCI device, never the
+#      serial number; the database validates, and a broken model file does not
 #   4c. `linbox support` saves a report readable only by the user, with no user name, host
 #      name or machine ID in it, and never replaces a file
 #   4b. `linbox update` needs root, stops on a failed pre-flight check, and upgrades
@@ -246,12 +248,36 @@ mv "$T/key.asc" /usr/share/keyrings/linbox-archive-keyring.asc
 if [ "$rc" -ne 1 ] || [ "$(st repository)" != fail ]; then
 	fail "missing keyring not reported (rc=$rc)"
 fi
+pass "doctor reports a missing keyring"
+
+# linbox hardware reads the database linbox-hardware installed. The container's DMI is
+# the host's, so only the parts that do not depend on it are checked.
+linbox hardware --json > "$T/hardware.json"
+[ "$(jq -r '.database.state' "$T/hardware.json")" = ok ] || fail "linbox hardware: database $(jq -c .database "$T/hardware.json")"
+want=$(find "$SRC/hardware/compatibility/models" -name '*.yaml' | wc -l)
+[ "$(jq -r '.database.models' "$T/hardware.json")" -eq "$want" ] || fail "the database does not have the $want model files"
+[ "$(jq -r '.computer.pci | length' "$T/hardware.json")" -eq "$(find /sys/bus/pci/devices -mindepth 1 -maxdepth 1 | wc -l)" ] ||
+	fail "linbox hardware does not list every PCI device"
+if jq -e '.computer.dmi | has("product_serial") or has("product_uuid")' "$T/hardware.json" >/dev/null; then
+	fail "linbox hardware reads the serial number or UUID"
+fi
+linbox hardware > "$T/hardware.txt"
+grep -q '^Computer:  ' "$T/hardware.txt" || fail "linbox hardware shows no computer"
+# The validator rejects a broken model file, and the database's own files pass it.
+python3 "$SRC/packages/linbox-hardware/hardware-db" validate "$SRC/hardware/compatibility" >/dev/null ||
+	fail "the hardware database does not validate"
+mkdir -p "$T/hwdb/models/acme"
+sed -e 's/^  wifi:$/  wlan:/' -e '0,/status: untested/s//status: works/' \
+	"$SRC/hardware/compatibility/models/infinix/zerobook-i9-13900h.yaml" > "$T/hwdb/models/acme/Bad Name.yaml"
 set +e
-linbox hardware 2>/dev/null
+python3 "$SRC/packages/linbox-hardware/hardware-db" validate "$T/hwdb" 2> "$T/hwdb.err"
 rc=$?
 set -e
-[ "$rc" -eq 3 ] || fail "unimplemented command exited $rc, expected 3"
-pass "doctor reports a missing keyring; unimplemented commands exit 3"
+[ "$rc" -eq 1 ] || fail "the validator accepts a broken file (rc=$rc)"
+for msg in "lower case" "unknown component 'wlan'" "missing component 'wifi'" "needs at least one test"; do
+	grep -q -F "$msg" "$T/hwdb.err" || { cat "$T/hwdb.err" >&2; fail "the validator does not report: $msg"; }
+done
+pass "linbox hardware reads the database and every PCI device; the validator rejects a broken file"
 
 echo "==> 4a. linbox recovery"
 set +e

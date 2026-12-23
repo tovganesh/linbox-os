@@ -11,6 +11,7 @@ on:
       - "packages/**"
       - "tests/**"
       - "tools/**"
+      - "hardware/compatibility/**"
       - ".github/workflows/iso.yml"
   workflow_dispatch:
 
@@ -34,8 +35,12 @@ jobs:
             tee /dev/stderr | xargs shellcheck -x
           # Sourced, so it has no shebang.
           shellcheck -s sh packages/linbox-system/lib/migrations/lib.sh
+      - name: hardware database
+        run: |
+          python3 -c 'import yaml' || { sudo apt-get update -q && sudo apt-get install -y -q python3-yaml; }
+          python3 packages/linbox-hardware/hardware-db validate hardware/compatibility
       - name: python syntax
-        run: python3 -m py_compile tests/vm/boot-test.py tests/vm/install-test.py tests/vm/profiles-test.py tests/vm/recovery-test.py tests/vm/vmlib.py tools/dep-closure.py packages/linbox-system/lib/linbox/*.py packages/linbox-system/bin/linbox packages/linbox-system/tests/*.py packages/linbox-developer/lib/linbox_developer/*.py packages/linbox-developer/lib/linbox_developer_setup/*.py packages/linbox-developer/bin/linbox-developer packages/linbox-developer/bin/linbox-developer-setup packages/linbox-developer/libexec/linbox-developer-helper packages/linbox-developer/tests/*.py tests/packages/check-calamares-config.py
+        run: python3 -m py_compile tests/vm/boot-test.py tests/vm/install-test.py tests/vm/profiles-test.py tests/vm/recovery-test.py tests/vm/vmlib.py tools/dep-closure.py packages/linbox-system/lib/linbox/*.py packages/linbox-system/bin/linbox packages/linbox-system/tests/*.py packages/linbox-developer/lib/linbox_developer/*.py packages/linbox-developer/lib/linbox_developer_setup/*.py packages/linbox-developer/bin/linbox-developer packages/linbox-developer/bin/linbox-developer-setup packages/linbox-developer/libexec/linbox-developer-helper packages/linbox-developer/tests/*.py tests/packages/check-calamares-config.py packages/linbox-hardware/hardware-db
 
   build:
     needs: lint

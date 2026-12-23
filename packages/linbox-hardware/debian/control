@@ -1,0 +1,19 @@
+Source: linbox-hardware
+Section: admin
+Priority: optional
+Maintainer: Linbox OS Developers <os@linbox.in>
+Build-Depends: debhelper-compat (= 13), python3:any, python3-yaml
+Standards-Version: 4.7.2
+Homepage: https://github.com/tovganesh/linbox-os
+Rules-Requires-Root: no
+
+Package: linbox-hardware
+Architecture: all
+Depends: ${misc:Depends}
+Description: Linbox OS hardware compatibility database
+ A snapshot of the Linbox hardware compatibility database: one record per
+ laptop model, keyed on its DMI identifiers, with the tested status of each
+ component, workarounds and known limitations. "linbox hardware" (in
+ linbox-system) reads it, so it works offline.
+ .
+ Status values other than "untested" are backed by a dated test report.

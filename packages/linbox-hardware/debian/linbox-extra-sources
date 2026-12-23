@@ -1,0 +1,3 @@
+# Copied into the package's build directory by build/scripts/build-packages:
+# REPO-PATH DESTINATION (relative to the package directory)
+hardware/compatibility compatibility

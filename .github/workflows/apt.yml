@@ -12,6 +12,7 @@ on:
   pull_request:
     paths:
       - "packages/**"
+      - "hardware/compatibility/**"
       - "build/apt/**"
       - "build/scripts/**"
       - "tests/apt/**"
@@ -21,6 +22,7 @@ on:
     branches: [main]
     paths:
       - "packages/**"
+      - "hardware/compatibility/**"
       - "build/apt/**"
       - "build/scripts/setup-build-env"
       - "build/scripts/build-packages"

@@ -1,3 +1,15 @@
+linbox-system (0.6.0) trixie-testing; urgency=medium
+
+  * linbox hardware: the computer's model, its PCI and USB devices with their
+    drivers, devices without a driver, firmware that failed to load and the
+    battery's health, and what the Linbox hardware database (linbox-hardware)
+    says about this model. --report saves it with personal details replaced,
+    for a bug or a hardware database pull request. Read-only, no network.
+  * linbox support and linbox hardware --report share the code that saves a
+    report.
+
+ -- Linbox OS Developers <os@linbox.in>  Wed, 23 Dec 2026 12:00:00 +0000
+
 linbox-system (0.5.0) trixie-testing; urgency=medium
 
   * linbox support: saves a report to attach to a bug in the home folder:

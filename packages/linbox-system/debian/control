@@ -10,6 +10,7 @@ Rules-Requires-Root: no
 Package: linbox-system
 Architecture: all
 Depends: python3 (>= 3.11), ca-certificates, apt (>= 3.0), ${misc:Depends}
+Recommends: linbox-hardware, pciutils
 Description: Linbox OS system tool
  The linbox command for Linbox OS:
   * linbox version: the Linbox OS release, update channel, image build and
@@ -24,6 +25,8 @@ Description: Linbox OS system tool
   * linbox recovery: finds what is wrong (read-only), and repairs interrupted
     package installs, the initramfs and GRUB menu, or the Linbox repository
     settings. It shows what it will do and asks first;
+  * linbox hardware: the computer's devices and drivers, and the tested
+    status of its components from the Linbox hardware database;
   * linbox support: saves a report to attach to a bug, with personal details
     replaced. Nothing is sent;
   * linbox migrate: runs the numbered configuration migrations that Linbox
@@ -31,5 +34,5 @@ Description: Linbox OS system tool
     per-user ones when the user logs in.
  .
  version, doctor, recovery and update --check accept --json. Commands that
- are planned but not implemented yet exit with status 3 and say so. linbox
+ are planned but not implemented yet would exit with status 3 and say so. linbox
  doctor changes nothing; with --offline it makes no network requests.
