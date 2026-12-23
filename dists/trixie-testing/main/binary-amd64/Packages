@@ -1,17 +1,17 @@
 Package: linbox-base
-Version: 0.5.0
+Version: 0.6.0
 Architecture: all
 Maintainer: Linbox OS Developers <os@linbox.in>
-Installed-Size: 24
-Depends: base-files (>= 13), linbox-keyring, linbox-repository, linbox-system, systemd-zram-generator, unattended-upgrades, util-linux-extra
+Installed-Size: 25
+Depends: base-files (>= 13), linbox-keyring, linbox-repository, linbox-system, systemd-timesyncd | time-daemon, systemd-zram-generator, unattended-upgrades, util-linux-extra
 Homepage: https://github.com/tovganesh/linbox-os
 Priority: optional
 Section: admin
-Filename: pool/main/l/linbox-base/linbox-base_0.5.0_all.deb
-Size: 4484
-SHA256: 2053cd200e0b566e2e353a5932e82baf0634551b6723739c61be3e18e5a21517
-SHA1: a586e8c24bdd20dfd3436c87cf7f9d3f2ca68232
-MD5sum: b1caadacccc7301df60d8a5c3242f8b6
+Filename: pool/main/l/linbox-base/linbox-base_0.6.0_all.deb
+Size: 4824
+SHA256: 651ae10dd2b8f59e7fb6875ff0f82d10da05e7185c8b91d2daf55dfa1661b071
+SHA1: 92ef5879f17b575b624b183ebd15a787a655ff12
+MD5sum: b7a315c705d6c31f67ecf5afb1dadc4f
 Description: Linbox OS base system
  Makes a Debian 13 system a Linbox OS system. It is shared by every Linbox
  OS edition and pulls in the Linbox archive keyring, the Linbox APT source
@@ -269,26 +269,26 @@ Description: Linbox OS build-spike marker (M1 only)
  It will be removed once the real linbox-* packages exist (M2).
 
 Package: linbox-system
-Version: 0.3.0
+Version: 0.4.0
 Architecture: all
 Maintainer: Linbox OS Developers <os@linbox.in>
-Installed-Size: 93
+Installed-Size: 104
 Depends: python3 (>= 3.11), ca-certificates, apt (>= 3.0), init-system-helpers (>= 1.52)
 Homepage: https://github.com/tovganesh/linbox-os
 Priority: optional
 Section: admin
-Filename: pool/main/l/linbox-system/linbox-system_0.3.0_all.deb
-Size: 23704
-SHA256: da03297face3cc59657917f69d7e5068ca4c2c0ad1322a1de829780f27ad869a
-SHA1: 5f747c67b1021dfb2274281df0d81446ceab6c21
-MD5sum: 2c9977bde610a9c2f728f3f543fa60bc
+Filename: pool/main/l/linbox-system/linbox-system_0.4.0_all.deb
+Size: 26492
+SHA256: ffbcf0827c12d63e522c475a008b23f590827f60bde37ca12968c77e6d6e1ac0
+SHA1: 663f4104e6e4ea84d98b62cb3f9b1e97f168ecac
+MD5sum: bff1ac592df01fe1f5a80067c3f4f0a1
 Description: Linbox OS system tool
  The linbox command for Linbox OS:
   * linbox version: the Linbox OS release, update channel, image build and
     installed Linbox packages;
-  * linbox doctor: read-only health checks of the Linbox repository, the
-    package database, disk space, memory, failed services, network access to
-    the repository, and Secure Boot;
+  * linbox doctor: read-only health checks of the Linbox repository,
+    packages, security updates, startup and Secure Boot, services, disk
+    space and health, memory, battery, clock and network;
   * linbox update: apt update and full-upgrade with checks before (repository,
     broken packages, disk space, battery) and after (package database,
     migrations). It shows the plan first, never removes a package without
