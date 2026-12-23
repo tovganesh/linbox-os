@@ -112,6 +112,24 @@ def healthy(root):
     return e
 
 
+def complete(env):
+    """healthy(), plus a kernel, GRUB, a drive and a battery, so that no check is skipped."""
+    env.write("/boot/vmlinuz-" + env.kernel(), "k")
+    env.write("/boot/initrd.img-" + env.kernel(), "i")
+    env.write("/usr/lib/modules/%s/modules.dep" % env.kernel(), "")
+    env.write(doctor.GRUB_CFG, "linux /boot/vmlinuz-%s\n" % env.kernel())
+    env.write(doctor.SHIM, "s")
+    env.write("/var/lib/dpkg/status", "Package: x\n")
+    for k, v in (("type", "Battery"), ("energy_full", "45"), ("energy_full_design", "50")):
+        env.write("/sys/class/power_supply/BAT0/" + k, v + "\n")
+    drive = {"org.freedesktop.UDisks2.Drive.Ata": {"SmartUpdated": {"type": "t", "data": 1}}}
+    env.commands.update({
+        "apt-get": (0, ""), "apt-config": (0, "APT::Periodic::Unattended-Upgrade=1\n"),
+        "timedatectl": (0, "CanNTP=yes\nNTP=yes\nNTPSynchronized=yes\n"),
+        "busctl": (0, json.dumps({"data": [{"/org/freedesktop/UDisks2/drives/SSD": drive}]}))})
+    return env
+
+
 def statuses(env, offline=False):
     return {r.check: r.status for r in doctor.run_all(env, offline=offline)}
 
@@ -164,10 +182,10 @@ class TestVersion(Base):
 
 class TestDoctor(Base):
     def test_healthy_system_is_all_ok(self):
-        self.assertEqual(set(statuses(self.env).values()), {"ok"})
+        self.assertEqual(set(statuses(complete(self.env)).values()), {"ok"})
 
     def test_offline_skips_network_only(self):
-        s = statuses(self.env, offline=True)
+        s = statuses(complete(self.env), offline=True)
         self.assertEqual(s.pop("network"), "skip")
         self.assertEqual(set(s.values()), {"ok"})
 
@@ -293,7 +311,8 @@ class TestCli(unittest.TestCase):
         self.assertEqual(data["summary"]["status"], "fail")
         self.assertEqual({c["check"] for c in data["checks"]},
                          {"repository", "package-index", "packages", "disk", "memory",
-                          "failed-units", "network", "secure-boot"})
+                          "failed-units", "network", "secure-boot", "dependencies", "security-updates",
+                          "restart", "boot", "disk-health", "battery", "clock"})
 
     def test_version_json(self):
         with tempfile.TemporaryDirectory() as d:

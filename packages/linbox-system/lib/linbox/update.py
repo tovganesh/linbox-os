@@ -13,16 +13,13 @@
    when a new kernel was installed.
 Nothing is cleaned up automatically (no autoremove, no apt clean).
 """
-import re
-
 from . import doctor, migrate
+from .aptplan import parse_plan, plan_size, simulate  # noqa: F401 - parse_plan: for the tests
 
 BATTERY_MIN = 30
 BLOCKING_MOUNTS = ("/", "/var", "/boot", "/boot/efi")
 APT_ENV = {"LC_ALL": "C.UTF-8"}
 NONINTERACTIVE = ["-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold"]
-INST = re.compile(r"^Inst (\S+) (?:\[(\S+)\] )?\((\S+)")
-REMV = re.compile(r"^Remv (\S+)(?: \[(\S+)\])?")
 EXIT_FAILED, EXIT_STOPPED = 1, 4
 
 
@@ -64,36 +61,6 @@ def check_disk(env):
 
 def preflight(env):
     return [doctor.check_repo(env), doctor.check_packages(env), check_disk(env), check_power(env)]
-
-
-def parse_plan(text):
-    plan = {"upgrade": [], "install": [], "remove": []}
-    for line in text.splitlines():
-        m = INST.match(line)
-        if m:
-            name, old, new = m.groups()
-            if old:
-                plan["upgrade"].append({"package": name, "from": old, "to": new})
-            else:
-                plan["install"].append({"package": name, "to": new})
-            continue
-        m = REMV.match(line)
-        if m:
-            plan["remove"].append({"package": m.group(1), "from": m.group(2)})
-    return plan
-
-
-def simulate(env, action=("full-upgrade",)):
-    """What apt would do: (plan, None) or (None, apt's error output)."""
-    rc, out = env.run(["apt-get", "-s", "-q", "-o", "APT::Get::Show-User-Simulation-Note=0",
-                       *action], timeout=300)
-    if rc != 0:
-        return None, out
-    return parse_plan(out), None
-
-
-def plan_size(plan):
-    return sum(len(v) for v in plan.values())
 
 
 def render_plan(plan):

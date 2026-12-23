@@ -256,6 +256,16 @@ def main():
         results["info"]["doctor"] = doc
         check("installed: linbox doctor reports no failures", rc == 0 and doc and "fail" not in doc.values(),
               json.dumps(doc))
+        check("installed: doctor sees a complete system that can start",
+              # "restart" may turn to warn: unattended-upgrades can install a kernel during the test.
+              all(doc.get(k) == "ok" for k in ("dependencies", "boot", "security-updates")),
+              json.dumps({k: doc.get(k) for k in ("dependencies", "boot", "restart", "security-updates")}))
+        rc, o = ser.run("timedatectl show -p CanNTP -p NTP; systemctl is-active systemd-timesyncd; "
+                        "sudo grep -c 'recovery mode' /boot/grub/grub.cfg")
+        check("installed: the clock is synchronized by timesyncd; no recovery mode entries in GRUB",
+              sorted(lines(o)) == ["0", "CanNTP=yes", "NTP=yes", "active"], o.replace("\n", " | "))
+        rc, o = ser.run("timedatectl show -p NTPSynchronized --value")
+        results["info"]["clock synchronized"] = o  # needs NTP through the runner's network
         rc, o = ser.run("systemctl --failed --no-legend --plain")
         check("installed: no failed units", o == "", o)
         rc, o = ser.run("cmp /etc/motd /usr/share/linbox-branding/motd && echo motd-linbox; test -x /usr/sbin/hwclock && echo hwclock")

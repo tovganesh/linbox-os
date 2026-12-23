@@ -127,6 +127,17 @@ awk '/^grub_mkconfig_dir=/ {d = NR} /default\/grub ;/ && !s {s = NR} END {exit !
 	/usr/sbin/grub-mkconfig || fail "grub-mkconfig no longer sets grub_mkconfig_dir before reading the config"
 [ "$(grub_dist /etc/grub.d)" = "Linbox OS" ] ||
 	fail "grub-mkconfig sees GRUB_DISTRIBUTOR '$(grub_dist /etc/grub.d)'"
+grub_recovery() { # [VALUE in /etc/default/grub]
+	(
+		# shellcheck disable=SC2034 # read by grub-linbox.cfg
+		[ $# -eq 0 ] || GRUB_DISABLE_RECOVERY=$1
+		# shellcheck disable=SC1091
+		. /etc/default/grub.d/grub-linbox.cfg
+		echo "$GRUB_DISABLE_RECOVERY"
+	)
+}
+[ "$(grub_recovery)" = true ] || fail "GRUB would show recovery mode entries"
+[ "$(grub_recovery false)" = false ] || fail "/etc/default/grub cannot bring the recovery entries back"
 pass "GRUB installs to /EFI/debian (Debian's signed GRUB) and its menu says Linbox OS GNU/Linux"
 
 # Branding: desktop-base's theme alternative, and everything that follows it.
@@ -156,6 +167,8 @@ grep -q "Linbox OS" /etc/motd || fail "/etc/motd does not name Linbox OS"
 pass "branding: $n desktop-base images resolve into the Linbox theme; /etc/issue and /etc/motd are Linbox's"
 [ -x /usr/sbin/hwclock ] || fail "hwclock is missing (util-linux-extra)"
 pass "hwclock is installed"
+[ "$(dpkg-query -W -f '${db:Status-Status}' systemd-timesyncd)" = installed ] || fail "no time service is installed"
+pass "systemd-timesyncd is installed"
 
 # zram: run the generator in its test mode against the installed config, with a fake
 # /proc/meminfo, and read the device size it would create. Prints e.g. "3906MB".
@@ -212,6 +225,9 @@ st() { jq -r --arg c "$1" '.checks[] | select(.check == $c) | .status' "$T/docto
 [ "$(st repository)" = ok ] || fail "repository check: $(st repository)"
 [ "$(st package-index)" = warn ] || fail "package index was never downloaded here, doctor says $(st package-index)"
 [ "$(st packages)" = ok ] || fail "packages check: $(st packages)"
+[ "$(st dependencies)" = ok ] || fail "dependencies check: $(st dependencies)"
+[ "$(st security-updates)" = ok ] || fail "security updates check: $(st security-updates)"
+[ "$(st boot)" = skip ] || fail "startup check in a container: $(st boot)"
 [ "$(st network)" = skip ] || fail "--offline must skip the network check"
 mem_kib=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)
 [ "$(jq -r '.checks[] | select(.check == "memory") | .data.total' "$T/doctor.json")" = $((mem_kib * 1024)) ] ||
