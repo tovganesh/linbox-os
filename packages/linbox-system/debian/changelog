@@ -1,3 +1,12 @@
+linbox-system (0.7.0) trixie-testing; urgency=medium
+
+  * linbox hardware test: a guided test for the hardware database. For each
+    component it shows what it found, says what to try and asks the result,
+    then saves the model file (with a test entry per tested component) and a
+    test report with personal details replaced. It changes nothing.
+
+ -- Linbox OS Developers <os@linbox.in>  Thu, 24 Dec 2026 00:00:00 +0000
+
 linbox-system (0.6.0) trixie-testing; urgency=medium
 
   * linbox hardware: the computer's model, its PCI and USB devices with their

@@ -19,7 +19,8 @@
 #   4a. `linbox recovery` repairs a damaged Linbox source and keyring, keeping what it
 #      replaces, and an interrupted install; it asks first
 #      `linbox hardware` reads the hardware database and every PCI device, never the
-#      serial number; the database validates, and a broken model file does not
+#      serial number; the database validates, and a broken model file does not;
+#      `linbox hardware test` writes a model file that validates
 #   4c. `linbox support` saves a report readable only by the user, with no user name, host
 #      name or machine ID in it, and never replaces a file
 #   4b. `linbox update` needs root, stops on a failed pre-flight check, and upgrades
@@ -277,7 +278,24 @@ set -e
 for msg in "lower case" "unknown component 'wlan'" "missing component 'wifi'" "needs at least one test"; do
 	grep -q -F "$msg" "$T/hwdb.err" || { cat "$T/hwdb.err" >&2; fail "the validator does not report: $msg"; }
 done
-pass "linbox hardware reads the database and every PCI device; the validator rejects a broken file"
+# linbox hardware test, on a pseudo-terminal: a new model, the CPU works, then quit and save.
+# The model file it writes (in the user's home folder, from passwd) passes the validator.
+# The first Enter answers "Is it one of them?" (models without DMI identifiers) with a new
+# model; without that question it is taken as an empty vendor, which is asked again.
+home=$(getent passwd "$(id -un)" | cut -d: -f6)
+mkdir -p "$T/hwtest/db/models/acme"
+printf '\nAcme\nTest Box\nci-tester\nw\nq\n\n' |
+	script -qec "linbox hardware test" /dev/null > "$T/hwtest/out" ||
+	{ cat "$T/hwtest/out" >&2; fail "linbox hardware test did not finish"; }
+mv "$home"/linbox-model-acme-test-box-*.yaml "$T/hwtest/db/models/acme/test-box.yaml" ||
+	{ cat "$T/hwtest/out" >&2; fail "linbox hardware test saved no model file"; }
+mv "$home"/linbox-hardware-test-acme-test-box-*.txt "$T/hwtest/report.txt"
+[ "$(stat -c %a "$T/hwtest/report.txt")" = 600 ] || fail "the hardware test report is readable by others"
+python3 "$SRC/packages/linbox-hardware/hardware-db" validate "$T/hwtest/db" >/dev/null ||
+	fail "the model file from linbox hardware test does not validate"
+grep -q 'tester: "ci-tester"' "$T/hwtest/db/models/acme/test-box.yaml" ||
+	fail "the model file has no test entry"
+pass "linbox hardware reads the database and every PCI device; the validator rejects a broken file; linbox hardware test writes a valid model file"
 
 echo "==> 4a. linbox recovery"
 set +e

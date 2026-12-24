@@ -219,16 +219,16 @@ def render(env, sections, secrets):
     return redact("\n".join(body).lstrip("\n") + "\n", secrets)
 
 
-def save(env, text, prefix, output=None, out=print):
-    """Write text as ~/PREFIX-DATE-TIME.txt (or output), readable only by the user, never
-    replacing a file. Returns the path, or None (after saying why) if it was not saved."""
+def save(env, text, prefix, output=None, out=print, ext=".txt", directory=None):
+    """Write text as ~/PREFIX-DATE-TIME.txt (or output, or in directory), readable only by the
+    user, never replacing a file. Returns the path, or None (after saying why) if it was not saved."""
     user = env.user()
     stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(env.now()))
     if output:
         candidates = [output]
     else:
-        base = "%s/%s-%s" % (user["home"] if user else ".", prefix, stamp)
-        candidates = [base + ".txt"] + ["%s-%d.txt" % (base, i) for i in range(2, 100)]
+        base = "%s/%s-%s" % (directory or (user["home"] if user else "."), prefix, stamp)
+        candidates = [base + ext] + ["%s-%d%s" % (base, i, ext) for i in range(2, 100)]
     for path in candidates:
         try:
             env.create_new(path, text.encode("utf-8"), user)

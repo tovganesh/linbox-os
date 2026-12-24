@@ -26,7 +26,9 @@ Description: Linbox OS system tool
     package installs, the initramfs and GRUB menu, or the Linbox repository
     settings. It shows what it will do and asks first;
   * linbox hardware: the computer's devices and drivers, and the tested
-    status of its components from the Linbox hardware database;
+    status of its components from the Linbox hardware database; linbox
+    hardware test walks a tester through each component and writes the
+    model file for the database;
   * linbox support: saves a report to attach to a bug, with personal details
     replaced. Nothing is sent;
   * linbox migrate: runs the numbered configuration migrations that Linbox

@@ -25,7 +25,8 @@ container:
     override wins
   - unattended-upgrades is on, for Debian security updates only
 - checks `linbox version` and `linbox doctor` against dpkg, `/proc` and a
-  deliberately broken keyring, and that `linbox hardware` reads the hardware
+  deliberately broken keyring, that `linbox hardware test` writes a model file that
+  validates, and that `linbox hardware` reads the hardware
   database and lists every PCI device; validates the hardware database, and
   checks that the validator rejects a broken model file
 - runs `linbox update` for real: it refuses without root, stops before apt

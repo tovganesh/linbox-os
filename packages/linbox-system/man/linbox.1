@@ -1,4 +1,4 @@
-.TH LINBOX 1 "December 2026" "linbox-system 0.6.0" "Linbox OS"
+.TH LINBOX 1 "December 2026" "linbox-system 0.7.0" "Linbox OS"
 .SH NAME
 linbox \- Linbox OS system tool
 .SH SYNOPSIS
@@ -27,6 +27,8 @@ linbox \- Linbox OS system tool
 .RB [ \-\-json " | " \-\-report " [" \-\-output
 .IR FILE ]]
 .br
+.B linbox hardware test
+.br
 .B linbox support
 .RB [ \-\-output
 .IR FILE ]
@@ -49,9 +51,10 @@ reports on a Linbox OS system and keeps it up to date.
 and
 .B update \-\-check
 need no root privileges and change nothing.
-.B support
-and
+.BR support ,
 .B hardware \-\-report
+and
+.B hardware test
 only write their report.
 .SH COMMANDS
 .TP
@@ -210,6 +213,29 @@ and the
 .B dmi
 block for a new model file. Attach it to a bug, or to a pull request that adds
 the model to the database. Nothing is sent.
+.TP
+.B hardware test
+A guided test of this computer for the Linbox hardware database. For each
+component of the database's schema (CPU, graphics, Wi-Fi, sound, displays,
+input, suspend, battery, fingerprint reader, Secure Boot, TPM and the rest) it
+shows what it found, says what to try, and asks for the result: works, works
+with a workaround, partial, broken, not present, or skip. It asks for the
+tester's name or GitHub handle, which goes in each test entry. It changes
+nothing on the computer: it never suspends, plays or records anything itself.
+It needs a terminal; run it with
+.B sudo
+to include the firmware errors.
+.IP
+If the model is in the database, or is a model there without DMI identifiers
+yet, it starts from that record and adds the new test entries to it. At the
+end it saves, in the home folder and never replacing a file, the model file
+.I ~/linbox\-model\-VENDOR\-MODEL\-DATE\-TIME.yaml
+and the test report
+.I ~/linbox\-hardware\-test\-VENDOR\-MODEL\-DATE\-TIME.txt
+(with personal details replaced), and says where they go in the Linbox OS
+repository. Ctrl+C stops without saving;
+.B q
+at a result stops the questions and saves the answers so far.
 .TP
 .B support
 Save a report to attach to a bug report, as

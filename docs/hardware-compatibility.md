@@ -113,13 +113,27 @@ on each specific model. Test procedure (Phase 4):
    The user can attach it to a support ticket or a DB pull request. It never
    uploads anything.
 
-### Adding a model
+### Adding or retesting a model
 
-1. Run `sudo linbox hardware --report` on the model, with a current Linbox build.
-2. Copy an existing model file to `models/<vendor>/<model-slug>.yaml` and paste
-   the report's `dmi:` block.
-3. Test each component, and record every status other than `untested` with its
-   test entry. `hardware-db validate` (run in CI) checks the file.
+1. On the model, with a current Linbox build, run `sudo linbox hardware test`.
+   For each of the schema's components it shows what it found in `/sys` and
+   `/proc` (device and driver, connectors, sleep modes, backlight, input
+   devices, TPM and so on), says what to try, and asks: works, works with a
+   workaround, partial, broken, not present, or skip. It changes nothing on
+   the computer; the tester does each action. Nothing found is never taken
+   as "not present": a device without a driver does not show up either.
+2. It starts from the model's record if the database has it (or has it
+   without DMI identifiers yet, like the ZeroBook), else from a new file with
+   this computer's DMI identifiers. Each tested component gets a test entry
+   with the date, build, kernel, tester and report path.
+3. It saves the model file and a test report (personal details replaced) in
+   the home folder, and prints where they go:
+   `hardware/compatibility/models/<vendor>/<model>.yaml` and
+   `hardware/reports/<vendor>/<model>-<date>.txt`. Read both, then open a pull
+   request; `hardware-db validate` (run in CI) checks the model file.
+
+`sudo linbox hardware --report` is the quicker alternative for a bug report:
+the device list and the `dmi:` block, without the questions.
 
 ## First models
 
