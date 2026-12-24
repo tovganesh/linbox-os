@@ -3,7 +3,8 @@
 Reading files, running query commands, and (for the network checks) resolving a
 name and fetching one public file over HTTPS are read-only. Only `linbox update`,
 `linbox migrate` and `linbox recovery fix` use the rest: running commands with the
-terminal attached, asking the user, and writing files.
+terminal attached, asking the user, and writing files. `linbox hardware test` asks the
+user too, and like `linbox support` it only creates its own new files.
 """
 import os
 import pwd
@@ -135,6 +136,13 @@ class Env:
             return input(prompt)
         except EOFError:
             return ""
+
+    def ask_line(self, prompt):
+        """The user's answer, or None at end of input."""
+        try:
+            return input(prompt)
+        except EOFError:
+            return None
 
     def home(self):
         return Path.home()

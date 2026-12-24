@@ -8,7 +8,7 @@ import argparse
 import json
 import sys
 
-from . import __version__, doctor, hardware, migrate, recovery, support, update, version
+from . import __version__, doctor, hardware, hwtest, migrate, recovery, support, update, version
 from .env import Env
 
 # Commands from the architecture (docs/architecture.md section 5) that do not exist yet.
@@ -45,6 +45,8 @@ def parser():
     s = sub.add_parser("support", help="save a report to attach to a bug (personal details removed; sends nothing)")
     s.add_argument("--output", metavar="FILE", help="save it here instead (never replaces a file)")
     h = sub.add_parser("hardware", help="this computer's devices and its tested status (read-only)")
+    h.add_argument("action", nargs="?", choices=["test"],
+                   help="test: a guided test that writes a model file for the hardware database")
     h.add_argument("--json", action="store_true", help="machine-readable output")
     h.add_argument("--report", action="store_true",
                    help="save a report for a bug or the hardware database (personal details removed)")
@@ -124,6 +126,10 @@ def main(argv=None):
     if args.command == "recovery":
         return cmd_recovery(env, args, p)
     if args.command == "hardware":
+        if args.action == "test":
+            if args.json or args.report or args.output:
+                p.error("hardware test takes no --json, --report or --output")
+            return hwtest.run(env)
         if args.output and not args.report:
             p.error("hardware --output needs --report")
         if args.json and args.report:
