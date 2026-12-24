@@ -1,4 +1,4 @@
-.TH LINBOX 1 "December 2026" "linbox-system 0.7.0" "Linbox OS"
+.TH LINBOX 1 "December 2026" "linbox-system 0.8.0" "Linbox OS"
 .SH NAME
 linbox \- Linbox OS system tool
 .SH SYNOPSIS
@@ -29,6 +29,9 @@ linbox \- Linbox OS system tool
 .br
 .B linbox hardware test
 .br
+.B linbox hardware quirks
+.RB [ apply " [" \-\-files\-only "] [" \-\-yes "] | " on " | " off ]
+.br
 .B linbox support
 .RB [ \-\-output
 .IR FILE ]
@@ -45,6 +48,12 @@ reports on a Linbox OS system and keeps it up to date.
 .BR version ,
 .BR doctor ,
 .BR hardware ,
+.B hardware quirks
+(without
+.BR apply ,
+.B on
+or
+.BR off ),
 .B recovery
 (without
 .BR fix )
@@ -237,6 +246,35 @@ repository. Ctrl+C stops without saving;
 .B q
 at a result stops the questions and saves the answers so far.
 .TP
+.B hardware quirks
+List this model's quirks from the hardware database, the fixes its
+workarounds need, and whether each is applied. A quirk is a kernel
+parameter, a modprobe option
+.RB ( options " or " blacklist ),
+or a package, with the component it is for and why.
+.IP
+.B apply
+(as root) writes the kernel parameters into
+.I /etc/default/grub.d/linbox\-hardware.cfg
+(added to
+.BR GRUB_CMDLINE_LINUX_DEFAULT )
+and the modprobe options into
+.IR /etc/modprobe.d/linbox\-hardware.conf ,
+rebuilds the GRUB menu or the initramfs when one of them changed, and
+removes a file the model no longer needs. These are files of linbox's own;
+.I /etc/default/grub
+is not touched. Then it lists the packages the model needs that are not
+installed, and installs them if you say yes.
+.B \-\-files\-only
+leaves the packages out: the installer and
+.BR linbox\-hardware 's
+updates run it that way. A change takes effect at the next start.
+.IP
+.B off
+removes the two files and keeps the quirks off, across updates, until
+.BR on .
+Packages that a quirk installed stay installed.
+.TP
 .B support
 Save a report to attach to a bug report, as
 .IR ~/linbox\-support\-DATE\-TIME.txt ,
@@ -317,7 +355,8 @@ request
 makes. Nothing is sent about the system.
 .TP
 .B \-\-yes
-(update, recovery fix) Do not ask before making changes. Never approves removing packages.
+(update, recovery fix, hardware quirks apply) Do not ask before making changes. Never approves
+removing packages.
 .SH EXIT STATUS
 .TP
 .B 0
@@ -351,6 +390,17 @@ Migrations shipped by packages.
 .I /usr/share/linbox\-hardware/db.json
 The hardware database, from
 .BR linbox\-hardware .
+.TP
+.I /etc/default/grub.d/linbox\-hardware.cfg
+.TQ
+.I /etc/modprobe.d/linbox\-hardware.conf
+This model's kernel parameter and modprobe quirks, written by
+.BR "hardware quirks apply" .
+.TP
+.I /etc/linbox/hardware\-quirks.off
+Present while
+.B hardware quirks off
+is in effect.
 .TP
 .I /var/lib/linbox/migrations/applied
 System migrations that have run.

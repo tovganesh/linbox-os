@@ -8,7 +8,7 @@ import argparse
 import json
 import sys
 
-from . import __version__, doctor, hardware, hwtest, migrate, recovery, support, update, version
+from . import __version__, doctor, hardware, hwtest, migrate, quirks, recovery, support, update, version
 from .env import Env
 
 # Commands from the architecture (docs/architecture.md section 5) that do not exist yet.
@@ -45,8 +45,16 @@ def parser():
     s = sub.add_parser("support", help="save a report to attach to a bug (personal details removed; sends nothing)")
     s.add_argument("--output", metavar="FILE", help="save it here instead (never replaces a file)")
     h = sub.add_parser("hardware", help="this computer's devices and its tested status (read-only)")
-    h.add_argument("action", nargs="?", choices=["test"],
-                   help="test: a guided test that writes a model file for the hardware database")
+    h.add_argument("action", nargs="?", choices=["test", "quirks"],
+                   help="test: a guided test that writes a model file for the hardware database; "
+                        "quirks: this model's fixes from the database")
+    h.add_argument("what", nargs="?", choices=["apply", "on", "off"],
+                   help="with quirks: apply them (as root; asks before installing packages), "
+                        "or turn them on or off")
+    h.add_argument("--yes", action="store_true", help="with quirks apply: do not ask")
+    h.add_argument("--files-only", action="store_true",
+                   help="with quirks apply: only the kernel parameter and modprobe files, no packages")
+    h.add_argument("--target", metavar="DIR", help=argparse.SUPPRESS)  # the installer's target system
     h.add_argument("--json", action="store_true", help="machine-readable output")
     h.add_argument("--report", action="store_true",
                    help="save a report for a bug or the hardware database (personal details removed)")
@@ -126,10 +134,24 @@ def main(argv=None):
     if args.command == "recovery":
         return cmd_recovery(env, args, p)
     if args.command == "hardware":
+        quirk_flags = args.yes or args.files_only or args.target
+        if args.what and args.action != "quirks":
+            p.error("apply, on and off go with: linbox hardware quirks")
+        if quirk_flags and args.what != "apply":
+            p.error("--yes, --files-only and --target go with: linbox hardware quirks apply")
+        if args.action and (args.json or args.report or args.output):
+            p.error("hardware %s takes no --json, --report or --output" % args.action)
         if args.action == "test":
-            if args.json or args.report or args.output:
-                p.error("hardware test takes no --json, --report or --output")
             return hwtest.run(env)
+        if args.action == "quirks":
+            out = lambda s: print(s, flush=True)  # noqa: E731
+            if args.what == "apply":
+                return quirks.apply(env, files_only=args.files_only, yes=args.yes,
+                                    target=Env(args.target) if args.target else None, out=out)
+            if args.what:
+                return quirks.turn(env, args.what == "on", out=out)
+            print(quirks.render(quirks.status(env)))
+            return 0
         if args.output and not args.report:
             p.error("hardware --output needs --report")
         if args.json and args.report:

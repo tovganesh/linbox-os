@@ -31,6 +31,13 @@ components:
         tester: string
         report: string         # URL or repo path of the test report
 known_limitations: [string]
+quirks:                        # per-model fixes that linbox applies; [] for none
+  - component: <component-id>  # what it makes work: works-with-workaround or partial
+    type: kernel_param | modprobe | package
+    value: string              # e.g. "acpi_backlight=native",
+                               #  "options iwlwifi power_save=0", "blacklist ucsi_acpi",
+                               #  "firmware-misc-nonfree"
+    reason: string             # what goes wrong without it
 ```
 
 Component IDs:
@@ -57,5 +64,16 @@ every file against this schema, in CI (the ISO workflow's `lint` job) and when
   when both are known); no two files with the same DMI identifiers
 - `notes` for `partial`, `workaround` for `works-with-workaround`, and at
   least one test for any status except `untested` and `not-present`
+- for each quirk: a component whose status is `works-with-workaround` or
+  `partial` (so it has a test), a reason, and a value of its type: a kernel
+  parameter `name` or `name=value`, `options <module> <key>=<value>...` or
+  `blacklist <module>`, or a Debian package name, with no spaces or quotes
+  beyond those. Kernel parameters that weaken security or change how the
+  system starts (`init`, `lockdown`, `module.sig_enforce`, `mitigations`,
+  `apparmor`, `iommu`, `nokaslr` and the like) are refused, and so is the
+  same quirk twice. A backports kernel (`backports_kernel`) is refused until
+  decision D10's Secure Boot question is settled.
+
+How linbox applies quirks: [docs/hardware-compatibility.md](../../docs/hardware-compatibility.md#quirks).
 
 Fill in `dmi` from the block at the end of `linbox hardware --report`.

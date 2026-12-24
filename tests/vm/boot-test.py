@@ -115,8 +115,10 @@ def main():
         except (ValueError, KeyError, TypeError):
             doc = {}
         results["info"]["doctor"] = {k: [v["status"], v["summary"]] for k, v in doc.items()}
-        check("linbox doctor runs", rc in (0, 1) and len(doc) == 15, "rc=%s, %d checks" % (rc, len(doc)))
+        check("linbox doctor runs", rc in (0, 1) and len(doc) == 16, "rc=%s, %d checks" % (rc, len(doc)))
         if doc:
+            check("doctor: no hardware quirks on a virtual machine",
+                  doc.get("quirks", {}).get("status") == "skip", str(doc.get("quirks", {}).get("summary")))
             _, failed = ser.run("systemctl --failed --no-legend --plain | awk '{print $1}'")
             check("doctor: failed units accurate",
                   sorted(doc["failed-units"]["data"].get("failed", [])) == sorted(failed.split()),

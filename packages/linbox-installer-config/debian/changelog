@@ -1,3 +1,11 @@
+linbox-installer-config (0.3.0) trixie-testing; urgency=medium
+
+  * Write the computer's hardware quirks (kernel parameters and modprobe
+    options from the Linbox hardware database) into the installed system,
+    before the boot loader and initramfs steps.
+
+ -- Linbox OS Developers <os@linbox.in>  Thu, 24 Dec 2026 03:00:00 +0000
+
 linbox-installer-config (0.2.0) trixie-testing; urgency=medium
 
   * Set the installed system's mount options in mount.conf, where Calamares

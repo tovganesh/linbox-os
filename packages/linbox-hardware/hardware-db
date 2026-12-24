@@ -30,8 +30,24 @@ COMPONENTS = (
 )
 COMPONENT_KEYS = {"status", "device", "notes", "workaround", "tests"}
 TEST_KEYS = ("date", "build", "kernel", "tester", "report")
-TOP_KEYS = {"schema", "vendor", "model", "dmi", "role", "specs", "components", "known_limitations"}
+TOP_KEYS = {"schema", "vendor", "model", "dmi", "role", "specs", "components", "known_limitations",
+            "quirks"}
 SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+QUIRK_KEYS = {"component", "type", "value", "reason"}
+# What each quirk type may contain. linbox writes them into files of its own, so no value may
+# have spaces or quotes that would change the file's meaning.
+QUIRK_VALUES = {
+    "kernel_param": re.compile(r"^[A-Za-z0-9_.-]+(=[A-Za-z0-9_.,:/+=-]+)?$"),
+    "modprobe": re.compile(r"^(options [A-Za-z0-9_-]+( [A-Za-z0-9_.-]+=[A-Za-z0-9_.,:-]+)+"
+                           r"|blacklist [A-Za-z0-9_-]+)$"),
+    "package": re.compile(r"^[a-z0-9][a-z0-9+.-]+$"),
+}
+# Kernel parameters that would weaken Secure Boot or security, or change how the system starts.
+DENIED_PARAMS = {"init", "rdinit", "module.sig_enforce", "lockdown", "mitigations", "apparmor",
+                 "security", "selinux", "systemd.unit", "single", "rescue", "emergency", "efi",
+                 "iommu", "intel_iommu", "amd_iommu", "nokaslr", "root", "ro", "rw"}
+# Components a quirk may be for: one that works with it, or partly.
+QUIRK_STATUSES = ("works-with-workaround", "partial")
 
 
 def plain(value):
@@ -127,6 +143,45 @@ def check_model(rel, m):
             for f in TEST_KEYS[1:]:
                 if not is_text(t[f], nullable=False):
                     err("%s.tests[%d].%s must be a non-empty string" % (where, i, f))
+    errs += check_quirks(rel, m.get("quirks"), comps)
+    return errs
+
+
+def check_quirks(rel, quirks, comps):
+    errs = []
+    if quirks is None:
+        return errs  # reported as a missing key
+    if not isinstance(quirks, list):
+        return ["%s: quirks must be a list" % rel]
+    seen = set()
+    for i, q in enumerate(quirks):
+        where = "%s: quirks[%d]" % (rel, i)
+        if not isinstance(q, dict) or set(q) != QUIRK_KEYS:
+            errs.append("%s must have exactly %s" % (where, ", ".join(sorted(QUIRK_KEYS))))
+            continue
+        if q["type"] == "backports_kernel":
+            errs.append("%s: a backports kernel is not supported yet (decision D10; its Secure Boot "
+                        "signing is to be checked first)" % where)
+            continue
+        if q["type"] not in QUIRK_VALUES:
+            errs.append("%s.type %r is not one of %s" % (where, q["type"], ", ".join(sorted(QUIRK_VALUES))))
+            continue
+        if not isinstance(q["value"], str) or not QUIRK_VALUES[q["type"]].match(q["value"]):
+            errs.append("%s.value %r is not a valid %s" % (where, q["value"], q["type"]))
+            continue
+        if q["type"] == "kernel_param" and q["value"].split("=", 1)[0] in DENIED_PARAMS:
+            errs.append("%s: the kernel parameter %r is not allowed in a quirk" % (where, q["value"]))
+        if not is_text(q["reason"], nullable=False):
+            errs.append("%s.reason must say why the model needs it" % where)
+        c = comps.get(q["component"]) if isinstance(q["component"], str) else None
+        if not isinstance(c, dict):
+            errs.append("%s.component %r is not a component" % (where, q["component"]))
+        elif c.get("status") not in QUIRK_STATUSES:
+            errs.append("%s: %s has status %s; a quirk needs %s, with its test" % (
+                where, q["component"], c.get("status"), " or ".join(QUIRK_STATUSES)))
+        if (q["type"], q["value"]) in seen:
+            errs.append("%s: the same quirk twice" % where)
+        seen.add((q["type"], q["value"]))
     return errs
 
 

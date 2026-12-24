@@ -1,0 +1,15 @@
+#!/bin/sh
+# Calamares step (linbox-installer-config): write this computer's hardware quirks into the
+# target, from the live system's DMI identifiers and hardware database, before the
+# boot loader and initramfs steps that read them. Only the kernel parameter and modprobe
+# files: packages are left to "linbox hardware quirks apply" after the install. It never
+# fails the install.
+#   hardware-quirks ROOT
+set -u
+root=${1:?usage: hardware-quirks ROOT}
+
+if command -v linbox >/dev/null 2>&1; then
+	linbox hardware quirks apply --files-only --target "$root" ||
+		echo "W: the hardware quirks were not applied; after the install run: sudo linbox hardware quirks apply"
+fi
+exit 0

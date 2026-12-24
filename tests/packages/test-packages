@@ -20,7 +20,8 @@
 #      replaces, and an interrupted install; it asks first
 #      `linbox hardware` reads the hardware database and every PCI device, never the
 #      serial number; the database validates, and a broken model file does not;
-#      `linbox hardware test` writes a model file that validates
+#      `linbox hardware test` writes a model file that validates; `linbox hardware quirks`
+#      writes nothing for a model not in the database, and the validator refuses bad quirks
 #   4c. `linbox support` saves a report readable only by the user, with no user name, host
 #      name or machine ID in it, and never replaces a file
 #   4b. `linbox update` needs root, stops on a failed pre-flight check, and upgrades
@@ -295,7 +296,27 @@ python3 "$SRC/packages/linbox-hardware/hardware-db" validate "$T/hwtest/db" >/de
 	fail "the model file from linbox hardware test does not validate"
 grep -q 'tester: "ci-tester"' "$T/hwtest/db/models/acme/test-box.yaml" ||
 	fail "the model file has no test entry"
-pass "linbox hardware reads the database and every PCI device; the validator rejects a broken file; linbox hardware test writes a valid model file"
+# Quirks: the container matches no model, so apply writes nothing (and the postinst, with
+# no systemd running, did not run it at all).
+linbox hardware quirks > "$T/quirks.txt"
+grep -q '^Hardware quirks: none' "$T/quirks.txt" || { cat "$T/quirks.txt" >&2; fail "linbox hardware quirks: $(head -1 "$T/quirks.txt")"; }
+linbox hardware quirks apply --files-only > "$T/quirks.txt" || fail "linbox hardware quirks apply failed"
+for f in /etc/default/grub.d/linbox-hardware.cfg /etc/modprobe.d/linbox-hardware.conf; do
+	[ ! -e "$f" ] || fail "linbox hardware quirks wrote $f for a model not in the database"
+done
+# The validator refuses a quirk that weakens security, and one for an untested component.
+mkdir -p "$T/qdb/models/infinix"
+sed 's/^quirks: \[\]$/quirks:\n  - {component: cpu, type: kernel_param, value: "mitigations=off", reason: "faster"}/' \
+	"$SRC/hardware/compatibility/models/infinix/zerobook-i9-13900h.yaml" > "$T/qdb/models/infinix/zerobook-i9-13900h.yaml"
+set +e
+python3 "$SRC/packages/linbox-hardware/hardware-db" validate "$T/qdb" 2> "$T/qdb.err"
+rc=$?
+set -e
+[ "$rc" -eq 1 ] || fail "the validator accepts a bad quirk (rc=$rc)"
+for msg in "is not allowed in a quirk" "cpu has status untested"; do
+	grep -q -F "$msg" "$T/qdb.err" || { cat "$T/qdb.err" >&2; fail "the validator does not report: $msg"; }
+done
+pass "linbox hardware reads the database and every PCI device; the validator rejects a broken file; linbox hardware test writes a valid model file; quirks: none here, and bad ones are refused"
 
 echo "==> 4a. linbox recovery"
 set +e

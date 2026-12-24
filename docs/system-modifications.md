@@ -33,6 +33,8 @@ behaviour a Debian user would expect, is listed here. The rules
 | `linbox-developer-setup` | `/usr/share/applications/in.linbox.DeveloperSetup.desktop` (new file) | Nothing at install time: a menu entry for the Developer Setup app, which runs `linbox-developer` (above) and changes only what that changes, when the user asks. | `apt remove linbox-developer-setup`. |
 | `linbox-repository` | `/etc/apt/sources.list.d/linbox.sources` (new conffile) | Adds the Linbox APT repository, trusted only through `Signed-By` with the Linbox keyring. | `apt purge linbox-repository`. |
 | `linbox-keyring` | `/usr/share/keyrings/linbox-archive-keyring.asc` (new file) | The Linbox archive public key. It is not added to APT's global trust. | `apt remove linbox-keyring`. |
+| `linbox-system`, `linbox-hardware`, `linbox-installer-config` | `/etc/default/grub.d/linbox-hardware.cfg` (new, written by `linbox hardware quirks apply`) | Adds the matched model's `kernel_param` quirks to `GRUB_CMDLINE_LINUX_DEFAULT`, then `update-grub`. Written by the installer, and again by `linbox-hardware`'s postinst when the database changes (not in a chroot or container). Removed when the model has no such quirk. `/etc/default/grub` is not touched. | `sudo linbox hardware quirks off` (stays off across updates), or `apt remove linbox-hardware`. |
+| same | `/etc/modprobe.d/linbox-hardware.conf` (new, written the same way) | The matched model's `modprobe` quirks (`options` and `blacklist` lines, each with its reason), then `update-initramfs -u`. Package quirks are installed only by `sudo linbox hardware quirks apply`, which asks. | As above. Packages a quirk installed stay installed. |
 
 ## Set by the installer
 

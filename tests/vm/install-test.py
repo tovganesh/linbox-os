@@ -298,6 +298,11 @@ def main():
         check("installed: sudo linbox hardware --report saves a private report, without the host name",
               lines(o)[-4:] == [f"{USER} 600", "0", "2", "0"], o.replace("\n", " | ")[-400:])
         ser.run("rm -f ~/linbox-hardware-*.txt")
+        # QEMU is not in the database: the installer's quirks step wrote no files.
+        rc, o = ser.run("linbox hardware quirks; ls /etc/default/grub.d/linbox-hardware.cfg "
+                        "/etc/modprobe.d/linbox-hardware.conf 2>/dev/null | wc -l", timeout=60)
+        check("installed: no hardware quirks for a model not in the database, and no quirk files",
+              "Hardware quirks: none" in o and lines(o)[-1:] == ["0"], o.replace("\n", " | ")[-300:])
         rc, o = ser.run("cmp /etc/motd /usr/share/linbox-branding/motd && echo motd-linbox; test -x /usr/sbin/hwclock && echo hwclock")
         check("installed: Linbox login message, hwclock present", lines(o) == ["motd-linbox", "hwclock"],
               o.replace("\n", " | "))
