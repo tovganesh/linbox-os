@@ -140,6 +140,7 @@ log "Writing artefacts to $OUT"
 mv "$LB/live-image-$ARCH.hybrid.iso" "$OUT/$NAME.iso"
 cp "$LB/live-image-$ARCH.packages" "$OUT/$NAME.packages"
 cp config/includes.chroot/usr/share/linbox/build-info.json "$OUT/$NAME.build-info.json"
+rm -rf "$OUT/debs" && cp -R "$WORK/pkgs/debs" "$OUT/debs"   # the Linbox packages in this ISO
 (cd "$OUT" && sha256sum "$NAME.iso" "$NAME.packages" > "$NAME.SHA256SUMS")
 cat "$OUT/$NAME.SHA256SUMS"
 echo "$NAME" > "$OUT/LATEST"
