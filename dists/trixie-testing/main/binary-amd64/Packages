@@ -183,18 +183,18 @@ Description: Linbox OS Developer Setup app
  password through the desktop's polkit agent.
 
 Package: linbox-hardware
-Version: 0.1.0
+Version: 0.2.0
 Architecture: all
 Maintainer: Linbox OS Developers <os@linbox.in>
-Installed-Size: 14
+Installed-Size: 16
 Homepage: https://github.com/tovganesh/linbox-os
 Priority: optional
 Section: admin
-Filename: pool/main/l/linbox-hardware/linbox-hardware_0.1.0_all.deb
-Size: 2308
-SHA256: 2518b4915ade5dcab05853be70bcd6a2e23f370fbb933b804611a7a29c3e8e9c
-SHA1: 80a4d7f7ccd396620c1526b5fab43ecc0b5fc441
-MD5sum: 5bb48eb22d1046d4c22ffed4c048cd2b
+Filename: pool/main/l/linbox-hardware/linbox-hardware_0.2.0_all.deb
+Size: 3108
+SHA256: d11a9dc1e5a394e024c645688a933e6852a5b35d308bf11941bd537a6db8d971
+SHA1: 8616d27759de095fe4d37c99c905968a5700c139
+MD5sum: 0dffaf4983921aaed927861a600c2b8c
 Description: Linbox OS hardware compatibility database
  A snapshot of the Linbox hardware compatibility database: one record per
  laptop model, keyed on its DMI identifiers, with the tested status of each
@@ -204,20 +204,20 @@ Description: Linbox OS hardware compatibility database
  Status values other than "untested" are backed by a dated test report.
 
 Package: linbox-installer-config
-Version: 0.2.0
+Version: 0.3.0
 Architecture: all
 Maintainer: Linbox OS Developers <os@linbox.in>
-Installed-Size: 60
+Installed-Size: 62
 Depends: calamares, cryptsetup, keyutils, rsync, pkexec, x11-xserver-utils, xdg-user-dirs
 Conflicts: calamares-settings-debian
 Homepage: https://github.com/tovganesh/linbox-os
 Priority: optional
 Section: admin
-Filename: pool/main/l/linbox-installer-config/linbox-installer-config_0.2.0_all.deb
-Size: 9172
-SHA256: 56bfd1fd67bf0c383001091911126273154dd1d37a62d40dd7e480c2f3a87bef
-SHA1: 55a29a381b76b0ed7bce6b8873d93a7f8240c75b
-MD5sum: d017ba1dd6c3ba0bdabc42ebcb485433
+Filename: pool/main/l/linbox-installer-config/linbox-installer-config_0.3.0_all.deb
+Size: 9584
+SHA256: 55f93958f9488a00c90674a286f2aa42227cdae4908e68a4cd16e27a83a5b1db
+SHA1: 13ac9460f7befb1614b3a1dbc91e58734094713b
+MD5sum: 5f0bf0671233bceaa2e7dd997ba00542
 Description: Linbox OS installer settings for Calamares (live media only)
  Configures the Calamares installer on the Linbox OS live image: the
  installation steps, partitioning defaults (ext4, no swap partition), APT
@@ -290,20 +290,20 @@ Description: Linbox OS build-spike marker (M1 only)
  It will be removed once the real linbox-* packages exist (M2).
 
 Package: linbox-system
-Version: 0.7.0
+Version: 0.8.0
 Architecture: all
 Maintainer: Linbox OS Developers <os@linbox.in>
-Installed-Size: 158
+Installed-Size: 171
 Depends: python3 (>= 3.11), ca-certificates, apt (>= 3.0), init-system-helpers (>= 1.52)
 Recommends: linbox-hardware, pciutils
 Homepage: https://github.com/tovganesh/linbox-os
 Priority: optional
 Section: admin
-Filename: pool/main/l/linbox-system/linbox-system_0.7.0_all.deb
-Size: 42156
-SHA256: 76e4da2545402e53d297862994cddaa69a7ea59f3d63314714d06696aca92a1c
-SHA1: afdba342216cc5ec42faf84a404795a13c13e5d0
-MD5sum: 01bd1ecc9497bbd6e4545708b3ec4dee
+Filename: pool/main/l/linbox-system/linbox-system_0.8.0_all.deb
+Size: 45784
+SHA256: f30fa61d18003e4f4327e7e4acfb0e027cba50741ab4b6c94290b9b656de561a
+SHA1: eadf78940f730807bd995f6fe40b4f459fc57c0c
+MD5sum: a820c22279ca81377ce9baa949f8282c
 Description: Linbox OS system tool
  The linbox command for Linbox OS:
   * linbox version: the Linbox OS release, update channel, image build and
@@ -321,7 +321,8 @@ Description: Linbox OS system tool
   * linbox hardware: the computer's devices and drivers, and the tested
     status of its components from the Linbox hardware database; linbox
     hardware test walks a tester through each component and writes the
-    model file for the database;
+    model file for the database; linbox hardware quirks applies the model's
+    kernel parameters and modprobe options, and its packages after asking;
   * linbox support: saves a report to attach to a bug, with personal details
     replaced. Nothing is sent;
   * linbox migrate: runs the numbered configuration migrations that Linbox
