@@ -135,6 +135,30 @@ on each specific model. Test procedure (Phase 4):
 `sudo linbox hardware --report` is the quicker alternative for a bug report:
 the device list and the `dmi:` block, without the questions.
 
+## Quirks
+
+A model's `quirks` are the fixes its workarounds need, in a form linbox can
+apply: kernel parameters, modprobe options (`options` or `blacklist`) and
+Debian packages, each for a `works-with-workaround` or `partial` component
+([schema](../hardware/compatibility/schema.md)). The rules:
+
+- linbox writes only its own files, `/etc/default/grub.d/linbox-hardware.cfg`
+  (kernel parameters, appended to `GRUB_CMDLINE_LINUX_DEFAULT`) and
+  `/etc/modprobe.d/linbox-hardware.conf`, and rebuilds the GRUB menu or the
+  initramfs when one changes. It never edits `/etc/default/grub` or an
+  administrator's own files ([system-modifications.md](system-modifications.md)).
+- The files are applied automatically: by the installer (a Calamares step
+  before the boot loader, using the live system's DMI identifiers), and by
+  `linbox-hardware`'s postinst whenever the database changes. A quirk that
+  leaves the database is removed the same way.
+- Packages are installed only by `sudo linbox hardware quirks apply`, which
+  lists them and asks. `linbox doctor` warns while a quirk is not applied.
+- `linbox hardware quirks` lists them and whether each is applied.
+  `sudo linbox hardware quirks off` removes the files and keeps them off
+  across updates; `on` turns them back on.
+- A backports kernel is not a quirk yet: decision D10 allows one only for a
+  model with a tested need, after checking that it is Secure Boot-signed.
+
 ## First models
 
 | Model | Role | Status |

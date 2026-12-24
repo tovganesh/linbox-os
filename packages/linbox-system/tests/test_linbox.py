@@ -182,11 +182,14 @@ class TestVersion(Base):
 
 class TestDoctor(Base):
     def test_healthy_system_is_all_ok(self):
-        self.assertEqual(set(statuses(complete(self.env)).values()), {"ok"})
+        s = statuses(complete(self.env))
+        self.assertEqual(s.pop("quirks"), "skip")  # not in the hardware database
+        self.assertEqual(set(s.values()), {"ok"})
 
     def test_offline_skips_network_only(self):
         s = statuses(complete(self.env), offline=True)
         self.assertEqual(s.pop("network"), "skip")
+        self.assertEqual(s.pop("quirks"), "skip")
         self.assertEqual(set(s.values()), {"ok"})
 
     def test_network_fetches_the_configured_suite(self):
@@ -312,7 +315,7 @@ class TestCli(unittest.TestCase):
         self.assertEqual({c["check"] for c in data["checks"]},
                          {"repository", "package-index", "packages", "disk", "memory",
                           "failed-units", "network", "secure-boot", "dependencies", "security-updates",
-                          "restart", "boot", "disk-health", "battery", "clock"})
+                          "restart", "boot", "disk-health", "battery", "clock", "quirks"})
 
     def test_version_json(self):
         with tempfile.TemporaryDirectory() as d:

@@ -257,12 +257,14 @@ def new_model(env, info, vendor, name):
             "specs": {"cpu": info["cpu"] or "unknown",
                       "ram": "%d GB" % round(int(mem.group(1)) / 1024 / 1024) if mem else "unknown",
                       "storage": "NVMe SSD" if nvme else "unknown"},
-            "components": {c: empty_component() for c in COMPONENTS}, "known_limitations": []}
+            "components": {c: empty_component() for c in COMPONENTS}, "known_limitations": [],
+            "quirks": []}
 
 
 def from_db(record):
     """A model file's content from its database record (the record's "file" removed)."""
     m = {k: v for k, v in json.loads(json.dumps(record)).items() if k != "file"}
+    m.setdefault("quirks", [])
     comps = m.setdefault("components", {})
     for c in COMPONENTS:
         comps.setdefault(c, empty_component())
@@ -295,6 +297,10 @@ def to_yaml(m):
     lims = m["known_limitations"]
     out.append("known_limitations:" if lims else "known_limitations: []")
     out += ["  - " + q(x) for x in lims]
+    out.append("quirks:" if m["quirks"] else "quirks: []")
+    for x in m["quirks"]:
+        out.append("  - component: " + q(x.get("component")))
+        out += ["    %s: %s" % (k, q(x.get(k))) for k in ("type", "value", "reason")]
     return "\n".join(out) + "\n"
 
 

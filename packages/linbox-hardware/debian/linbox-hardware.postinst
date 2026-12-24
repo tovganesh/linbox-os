@@ -1,0 +1,15 @@
+#!/bin/sh
+# When the database changes, bring this computer's hardware quirks in line with it: only
+# the kernel parameter and modprobe files (linbox hardware quirks apply --files-only),
+# never packages. Not in a chroot or a container (an image build): their DMI identifiers
+# are the build machine's.
+set -e
+
+if [ "$1" = configure ] && [ -d /run/systemd/system ] && ! ischroot && command -v linbox >/dev/null 2>&1; then
+	linbox hardware quirks apply --files-only ||
+		echo "linbox-hardware: the hardware quirks were not applied; run: sudo linbox hardware quirks apply" >&2
+fi
+
+#DEBHELPER#
+
+exit 0

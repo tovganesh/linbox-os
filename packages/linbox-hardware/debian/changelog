@@ -1,3 +1,13 @@
+linbox-hardware (0.2.0) trixie-testing; urgency=medium
+
+  * Model records have quirks: kernel parameters, modprobe options and
+    packages, each for a component it makes work. The validator checks them
+    and refuses kernel parameters that weaken security.
+  * When the database changes, apply this computer's kernel parameter and
+    modprobe quirks; removing the package removes them.
+
+ -- Linbox OS Developers <os@linbox.in>  Thu, 24 Dec 2026 03:00:00 +0000
+
 linbox-hardware (0.1.0) trixie-testing; urgency=medium
 
   * Initial release (Milestone M4): the hardware database as JSON, for

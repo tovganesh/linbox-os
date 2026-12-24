@@ -100,7 +100,9 @@ IDs (D1…) and risk IDs (R1…) refer to [architecture.md](architecture.md).
   Done: `linbox hardware` (devices, drivers, firmware errors, battery, the
   model's tested status, and `--report`), `linbox-hardware` with the
   database as JSON and a schema validator in CI, and `linbox hardware test`,
-  a guided test that writes the model file and test report. Next: the
+  a guided test that writes the model file and test report, and quirks
+  (kernel parameters, modprobe options and packages per model, applied by the
+  installer and on updates; packages only after asking). Next: the
   ZeroBook's DMI identifiers and tests, from `sudo linbox hardware test` run
   on it.
 - Pick the first ThinkPad, Latitude and EliteBook generations and test them.

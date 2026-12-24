@@ -28,7 +28,8 @@ Description: Linbox OS system tool
   * linbox hardware: the computer's devices and drivers, and the tested
     status of its components from the Linbox hardware database; linbox
     hardware test walks a tester through each component and writes the
-    model file for the database;
+    model file for the database; linbox hardware quirks applies the model's
+    kernel parameters and modprobe options, and its packages after asking;
   * linbox support: saves a report to attach to a bug, with personal details
     replaced. Nothing is sent;
   * linbox migrate: runs the numbered configuration migrations that Linbox

@@ -1,0 +1,14 @@
+#!/bin/sh
+# linbox-hardware applies the hardware quirks when it is configured. If linbox-system
+# comes later (or changes how they are written), apply them here too: only the kernel
+# parameter and modprobe files, never packages, and not in a chroot or a container.
+set -e
+
+if [ "$1" = configure ] && [ -d /run/systemd/system ] && ! ischroot && [ -e /usr/share/linbox-hardware/db.json ]; then
+	linbox hardware quirks apply --files-only ||
+		echo "linbox-system: the hardware quirks were not applied; run: sudo linbox hardware quirks apply" >&2
+fi
+
+#DEBHELPER#
+
+exit 0

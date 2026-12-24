@@ -246,6 +246,24 @@ def check_secure_boot(env):
                   hint="Linbox OS boots with Secure Boot on; enable it in the firmware settings")
 
 
+def check_quirks(env):
+    from . import quirks  # here, not at the top: quirks -> hardware -> support -> doctor
+    title = "Hardware quirks"
+    st = quirks.status(env)
+    if st["database"] != "ok" or not st["model"] or not st["quirks"]:
+        return Result("quirks", title, "skip", "none for this computer")
+    data = {"model": st["model"], "off": st["off"]}
+    if st["off"]:
+        return Result("quirks", title, "ok", "turned off (sudo linbox hardware quirks on)", data=data)
+    pending = [q for q in st["quirks"] if not q["applied"]]
+    if not pending:
+        return Result("quirks", title, "ok", "%d applied for %s" % (len(st["quirks"]), st["name"]), data=data)
+    return Result("quirks", title, "warn", "%d of %d not applied for %s" % (len(pending), len(st["quirks"]),
+                                                                            st["name"]),
+                  details=["%s %s (for %s)" % (q["type"], q["value"], q["component"]) for q in pending],
+                  data=data, hint="sudo linbox hardware quirks apply")
+
+
 def check_dependencies(env):
     title = "Package dependencies"
     if not env.exists("/var/lib/dpkg/status"):
@@ -460,7 +478,7 @@ def check_battery(env):
 def run_all(env, offline=False):
     return [check_repo(env), check_index(env), check_packages(env), check_dependencies(env),
             check_security_updates(env), check_restart(env), check_boot(env), check_secure_boot(env),
-            check_units(env), check_disk(env), check_disk_health(env), check_memory(env), check_battery(env),
+            check_quirks(env), check_units(env), check_disk(env), check_disk_health(env), check_memory(env), check_battery(env),
             check_clock(env), check_network(env, offline)]
 
 
