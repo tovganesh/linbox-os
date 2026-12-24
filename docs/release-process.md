@@ -22,6 +22,10 @@ or filtered. Users get Debian security updates directly from Debian. Linbox suit
    Details: [apt-repository.md](apt-repository.md).
 3. Validation: a fresh VM install plus an upgrade from the current stable,
    then `linbox doctor`, plus a manual check for desktop-visible changes.
+   CI's `upgrade-test` job upgrades from `main` in every PR that changes
+   packages. For the upgrade from stable, run the **ISO** workflow by hand
+   (Actions → **ISO** → *Run workflow*) with *upgrade_from* set to the commit or
+   tag that stable was promoted from.
 4. **Promote** the package to stable by copying it without rebuilding (the
    APT workflow's manual run). Record it in the channel changelog.
 5. **Rollback** means uploading a higher version that reverts the change.
