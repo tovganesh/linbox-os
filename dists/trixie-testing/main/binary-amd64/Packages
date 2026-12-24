@@ -290,20 +290,20 @@ Description: Linbox OS build-spike marker (M1 only)
  It will be removed once the real linbox-* packages exist (M2).
 
 Package: linbox-system
-Version: 0.6.0
+Version: 0.7.0
 Architecture: all
 Maintainer: Linbox OS Developers <os@linbox.in>
-Installed-Size: 133
+Installed-Size: 158
 Depends: python3 (>= 3.11), ca-certificates, apt (>= 3.0), init-system-helpers (>= 1.52)
 Recommends: linbox-hardware, pciutils
 Homepage: https://github.com/tovganesh/linbox-os
 Priority: optional
 Section: admin
-Filename: pool/main/l/linbox-system/linbox-system_0.6.0_all.deb
-Size: 34844
-SHA256: 5d5a88940f00ce5f999cb7716d22a58fad92a9cdc3822a490f73d91f2a676810
-SHA1: 910a34d338300c940f41fce8aa997d33c2ca4021
-MD5sum: ce506f490ed6b6a6fab9f01c29eb4198
+Filename: pool/main/l/linbox-system/linbox-system_0.7.0_all.deb
+Size: 42156
+SHA256: 76e4da2545402e53d297862994cddaa69a7ea59f3d63314714d06696aca92a1c
+SHA1: afdba342216cc5ec42faf84a404795a13c13e5d0
+MD5sum: 01bd1ecc9497bbd6e4545708b3ec4dee
 Description: Linbox OS system tool
  The linbox command for Linbox OS:
   * linbox version: the Linbox OS release, update channel, image build and
@@ -319,7 +319,9 @@ Description: Linbox OS system tool
     package installs, the initramfs and GRUB menu, or the Linbox repository
     settings. It shows what it will do and asks first;
   * linbox hardware: the computer's devices and drivers, and the tested
-    status of its components from the Linbox hardware database;
+    status of its components from the Linbox hardware database; linbox
+    hardware test walks a tester through each component and writes the
+    model file for the database;
   * linbox support: saves a report to attach to a bug, with personal details
     replaced. Nothing is sent;
   * linbox migrate: runs the numbered configuration migrations that Linbox
