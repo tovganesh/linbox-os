@@ -6,6 +6,7 @@
 #   WORK  scratch space (chroot, cache)         default: /work
 #   OUT   artefacts                             default: $SRC/out
 #   BUILD_ID                                    default: YYYYMMDD.local
+#   DEBIAN_SNAPSHOT                             default: base.snapshot in the manifest
 set -euo pipefail
 
 SRC=${SRC:-/src}
@@ -25,8 +26,8 @@ normalize_modes() {
 [ "$(id -u)" -eq 0 ] || { echo "E: must run as root inside the build container" >&2; exit 1; }
 
 # --- 1. Build environment and manifest ----------------------------------------
-# The container's own apt is pinned to the manifest's snapshot, so build tools are pinned too.
-SNAPSHOT=$(sed -n 's/^  snapshot: "\(.*\)"$/\1/p' "$MANIFEST")
+# The container's own apt is pinned to the same snapshot, so build tools are pinned too.
+SNAPSHOT=${DEBIAN_SNAPSHOT:-$(sed -n 's/^  snapshot: "\(.*\)"$/\1/p' "$MANIFEST")}
 [ -n "$SNAPSHOT" ] || { echo "E: no base.snapshot in $MANIFEST" >&2; exit 1; }
 SNAP=http://snapshot.debian.org/archive/debian/$SNAPSHOT
 SNAP_SEC=http://snapshot.debian.org/archive/debian-security/$SNAPSHOT

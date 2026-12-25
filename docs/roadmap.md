@@ -116,7 +116,8 @@ IDs (D1…) and risk IDs (R1…) refer to [architecture.md](architecture.md).
   upgrade tests in CI.
   Done: the install test (M2), and the upgrade test: an older Linbox OS,
   installed from its own ISO, is updated with `linbox update` to a PR's
-  packages.
+  packages. Nightly ISO builds from `main` with the newest Debian packages,
+  with failures reported in one GitHub issue.
 - Btrfs + Snapper opt-in evaluation (D9). Trademark review done (D12).
 - **Exit:** public **Linbox OS 1.0 Developer Preview 1**, with release notes,
   checksums and signed artefacts.

@@ -1,0 +1,57 @@
+name: Nightly ISO
+
+# Every night: build an ISO from main with the newest Debian packages instead of the
+# snapshot in the manifest, and run every test of the ISO workflow on it. A failure opens
+# one GitHub issue (label nightly-failure); the next night that passes closes it.
+# Nothing is published: the ISO is a workflow artifact, kept for 7 days.
+
+on:
+  schedule:
+    - cron: "37 2 * * *"   # UTC; off the hour, when GitHub's queue is shorter
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-24.04
+    outputs:
+      snapshot: ${{ steps.pick.outputs.snapshot }}
+    steps:
+      - name: Pick the Debian snapshot
+        id: pick
+        # snapshot.debian.org answers any time with the newest state before it, so today's
+        # midnight (UTC) is the same archive for every job of this run.
+        run: |
+          snapshot=$(date -u +%Y%m%dT000000Z)
+          for archive in debian debian-security; do
+            url=$(curl -fsS --retry 5 --retry-all-errors -o /dev/null -w '%{redirect_url}' \
+              "https://snapshot.debian.org/archive/$archive/$snapshot/dists/")
+            echo "$archive: ${url:-$snapshot}"
+          done
+          echo "snapshot=$snapshot" >> "$GITHUB_OUTPUT"
+
+  iso:
+    needs: snapshot
+    uses: ./.github/workflows/iso.yml
+    with:
+      snapshot: ${{ needs.snapshot.outputs.snapshot }}
+
+  report:
+    needs: [snapshot, iso]
+    # Also after a failure, but not when someone cancels the run or tries a branch.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read    # list the failed jobs
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Open, update or close the nightly issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SNAPSHOT: ${{ needs.snapshot.outputs.snapshot }}
+          RESULT: ${{ needs.iso.result }}
+        run: tools/nightly-issue "$RESULT"

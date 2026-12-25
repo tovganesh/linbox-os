@@ -1,0 +1,53 @@
+#!/bin/bash
+# Report a nightly ISO run in one GitHub issue: open it at the first failure, comment on
+# it while nights keep failing, close it when one passes. Run by nightly.yml.
+#
+#   nightly-issue RESULT     "success", or anything else for a failure
+#
+# Uses gh (GH_TOKEN) and the GITHUB_* variables of GitHub Actions; SNAPSHOT is the Debian
+# snapshot of the run. The issue is found by its label, which only maintainers can set.
+set -euo pipefail
+
+RESULT=${1:?usage: nightly-issue RESULT}
+LABEL=nightly-failure
+export GH_REPO=$GITHUB_REPOSITORY
+RUN_URL=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+
+details() {
+	echo "- Run: $RUN_URL"
+	echo "- Commit: $GITHUB_SHA"
+	echo "- Debian snapshot: ${SNAPSHOT:-unknown}"
+}
+
+open=$(gh issue list --state open --label "$LABEL" --json number --jq '.[].number')
+
+if [ "$RESULT" = success ]; then
+	for n in $open; do
+		{ echo "The nightly ISO passes again."; echo; details; } |
+			gh issue comment "$n" --body-file -
+		gh issue close "$n"
+	done
+	exit 0
+fi
+
+jobs=$(gh run view "$GITHUB_RUN_ID" --json jobs --jq \
+	'.jobs[] | select(.conclusion | IN("failure", "cancelled", "timed_out")) | "- [\(.name)](\(.url)): \(.conclusion)"')
+body=$(
+	echo "The nightly ISO failed: main, built with the newest Debian packages."
+	echo
+	details
+	echo
+	echo "Jobs that did not pass:"
+	echo
+	echo "${jobs:-- none listed; see the run}"
+)
+
+if [ -n "$open" ]; then
+	gh issue comment "${open%%$'\n'*}" --body-file - <<<"$body"
+else
+	gh label create "$LABEL" --force --color B60205 \
+		--description "Opened and closed by the nightly ISO workflow"
+	gh issue create --title "Nightly ISO failed" --label "$LABEL" --body-file - <<<"$body
+
+This issue is updated by the nightly workflow, and closed when a night passes."
+fi

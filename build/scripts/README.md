@@ -9,7 +9,7 @@ from the pinned build image (`build.image` in the manifest, printed by `build-im
 | `build-in-docker` | Host entry point: runs `build-iso` in a container ([build guide](../../docs/build-guide.md)) |
 | `build-image` | Prints the pinned build container image |
 | `build-iso` | Builds the live ISO from the manifest |
-| `setup-build-env` | Pins the container's apt to the manifest snapshot and installs build tools |
+| `setup-build-env` | Pins the container's apt to the manifest snapshot (or `DEBIAN_SNAPSHOT`) and installs build tools |
 | `build-packages` | Builds `packages/*` into `.deb`s |
 | `publish-apt` | Adds `.deb`s to the APT repository, signs it, assembles the site |
 | `promote-apt` | Copies a tested version from `trixie-testing` to `trixie` |
