@@ -31,6 +31,14 @@ or filtered. Users get Debian security updates directly from Debian. Linbox suit
 5. **Rollback** means uploading a higher version that reverts the change.
    We never delete a published version.
 
+## Moving the Debian snapshot
+
+PR and release builds use the Debian snapshot in the manifest. The nightly ISO
+([tests/README.md](../tests/README.md)) runs every ISO test with the newest
+Debian packages. To move the snapshot, open a PR that sets `base.snapshot` (and
+`security_mirror`, `mirror`, `build.image` with it) to the date of a nightly that
+passed.
+
 ## ISO releases
 
 1. Freeze: stable contains the intended package set.

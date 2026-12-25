@@ -4,6 +4,7 @@ name: ISO
 # Secure Boot and check the live session, and install it with Calamares and check the
 # installed system (M2 exit). When packages change, also install an older Linbox OS (main,
 # or the version given to a manual run) and update it to this commit's packages.
+# nightly.yml calls this workflow every night with the newest Debian snapshot.
 
 on:
   pull_request:
@@ -19,12 +20,24 @@ on:
       upgrade_from:
         description: "Upgrade test: the commit, tag or branch to upgrade from"
         default: main
+      snapshot:
+        description: "Debian snapshot to build from (YYYYMMDDTHHMMSSZ). Empty: the one in the manifest"
+        required: false
+  workflow_call:
+    inputs:
+      upgrade_from:
+        type: string
+        default: main
+      snapshot:
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
 concurrency:
-  group: iso-${{ github.ref }}
+  # github.workflow is the caller's name, so a nightly and a manual run don't cancel each other.
+  group: iso-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -66,6 +79,8 @@ jobs:
             tee /dev/stderr | xargs shellcheck -x
           # Sourced, so it has no shebang.
           shellcheck -s sh packages/linbox-system/lib/migrations/lib.sh
+      - name: nightly issue reporting
+        run: tests/ci/test-nightly-issue
       - name: hardware database
         run: |
           python3 -c 'import yaml' || { sudo apt-get update -q && sudo apt-get install -y -q python3-yaml; }
@@ -80,7 +95,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        copy: [a, b]
+        # One build is enough with another snapshot: PRs check reproducibility, and
+        # snapshot.debian.org is a shared, rate-limited service.
+        copy: ${{ fromJSON(inputs.snapshot && '["a"]' || '["a", "b"]') }}
     steps:
       - name: Free disk space
         run: |
@@ -89,7 +106,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build ISO
         env:
-          BUILD_ID: ${{ github.run_number }}.${{ github.run_attempt }}
+          BUILD_ID: ${{ inputs.snapshot && format('{0}.', inputs.snapshot) }}${{ github.run_number }}.${{ github.run_attempt }}
+          DEBIAN_SNAPSHOT: ${{ inputs.snapshot }}
         run: ./build/scripts/build-in-docker
       - name: Upload manifest and log
         if: always()
@@ -120,6 +138,7 @@ jobs:
 
   reproducibility:
     needs: build
+    if: ${{ !inputs.snapshot }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4
@@ -220,7 +239,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # The older version's own ISO, built and installed with its own scripts and tests.
+  # The older version's own ISO, built and installed with its own scripts and tests, from
+  # its own Debian snapshot.
   upgrade-base:
     needs: lint
     if: needs.lint.outputs.upgrade_from != ''

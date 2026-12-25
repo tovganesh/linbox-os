@@ -26,6 +26,7 @@ On Windows, run it from Git Bash or WSL. Environment variables:
 |---|---|---|
 | `BUILD_ID` | `YYYYMMDD.local` | Goes into the ISO name and `build-info.json` |
 | `BUILD_IMAGE` | `build.image` in the manifest | Container image that runs the build. It is pinned by digest and must not be newer than `base.snapshot`, or apt would need to downgrade packages |
+| `DEBIAN_SNAPSHOT` | `base.snapshot` in the manifest | Debian state to build from, as `YYYYMMDDTHHMMSSZ`. `snapshot.debian.org` uses the newest state at or before that time. The nightly build sets it; releases use the manifest |
 | `BUILD_VOLUME` | `linbox-os-work` | Docker volume used as scratch space |
 
 The output goes to `out/` (git-ignored):
@@ -46,7 +47,8 @@ To reclaim the scratch space, run `docker volume rm linbox-os-work`.
 the container:
 
 1. **Pin the inputs.** It reads `base.snapshot` from
-   [`build/manifests/linbox-1.yaml`](../build/manifests/linbox-1.yaml) and
+   [`build/manifests/linbox-1.yaml`](../build/manifests/linbox-1.yaml) (or
+   takes `DEBIAN_SNAPSHOT`) and
    points the container's own apt at that `snapshot.debian.org` timestamp, so
    live-build and the other tools are pinned too.
 2. **Build the Linbox packages.** It builds every `packages/*/debian` with

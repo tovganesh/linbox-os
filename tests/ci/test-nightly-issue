@@ -1,0 +1,59 @@
+#!/bin/bash
+# Test tools/nightly-issue with a stand-in for gh that records what it is asked to do.
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "$0")/../.." && pwd -P)
+T=$(mktemp -d)
+trap 'rm -rf "$T"' EXIT
+export T
+mkdir "$T/bin"
+cat > "$T/bin/gh" <<'GH'
+#!/bin/bash
+echo "gh $*" >> "$T/calls"
+case "$1 $2" in
+"issue list") cat "$T/open" ;;
+"run view")   cat "$T/jobs" ;;
+"issue create" | "issue comment") cat >> "$T/body" ;;
+esac
+GH
+chmod +x "$T/bin/gh"
+export PATH="$T/bin:$PATH" GITHUB_REPOSITORY=o/r GITHUB_SERVER_URL=https://github.com \
+	GITHUB_RUN_ID=42 GITHUB_SHA=abc SNAPSHOT=20261224T000000Z
+
+fails=0
+# run NAME RESULT OPEN_ISSUES
+run() {
+	name=$1
+	: > "$T/calls"; : > "$T/body"; printf '%s' "$3" > "$T/open"
+	echo "- [iso / boot-test](https://x): failure" > "$T/jobs"
+	"$ROOT/tools/nightly-issue" "$2" > "$T/out" 2>&1 || { echo "FAIL $name: exit $?"; cat "$T/out"; fails=1; }
+}
+has()  { grep -qF -- "$2" "$T/$1" || { echo "FAIL $name: no '$2' in $1:"; cat "$T/$1"; fails=1; }; }
+hasnt() { ! grep -qF -- "$2" "$T/$1" || { echo "FAIL $name: unexpected '$2' in $1"; fails=1; }; }
+
+run "first failure opens an issue" failure ""
+has calls "gh issue create --title Nightly ISO failed --label nightly-failure"
+hasnt calls "issue comment"
+has body "https://github.com/o/r/actions/runs/42"
+has body "Debian snapshot: 20261224T000000Z"
+has body "iso / boot-test"
+
+run "another failure comments on it" failure "7"
+has calls "gh issue comment 7"
+hasnt calls "issue create"
+has body "iso / boot-test"
+
+run "a skipped build counts as a failure" skipped ""
+has calls "issue create"
+
+run "a pass closes it" success "7"
+has calls "gh issue comment 7"
+has calls "gh issue close 7"
+hasnt calls "issue create"
+
+run "a pass with no open issue does nothing" success ""
+hasnt calls "issue comment"
+hasnt calls "issue close"
+
+[ "$fails" = 0 ] && echo "nightly-issue: all tests passed"
+exit "$fails"
